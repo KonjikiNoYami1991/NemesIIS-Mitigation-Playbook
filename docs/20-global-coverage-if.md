@@ -1,0 +1,98 @@
+# Covering every VirtualHost: the `<If>` form of the filter
+
+> **Lab results only.** Disposable Apache instances on loopback, no real application. EXPERIMENTAL COMPENSATING MITIGATION, NOT A FIX.
+
+## The problem
+
+`mod_rewrite` rules defined at server level are **not inherited** by VirtualHosts. The mod_rewrite filter ([`nemesiis-v4-candidate.conf`](../apache/nemesiis-v4-candidate.conf)) therefore has to be included in every VirtualHost. On a proxy with many VirtualHosts, spread over several files and edited by several people, a VirtualHost without the `Include` is easy to miss, and nothing warns about it.
+
+Typical ways a VirtualHost ends up unprotected:
+
+- it only has `ProxyPass` and no `RewriteEngine`;
+- it was added or split into a new file later;
+- its `Include` sits after a `RewriteRule ... [P,L]` or `[L]` that ends processing first;
+- it is the port-80 twin of a protected HTTPS VirtualHost.
+
+## Option tried and rejected: `RewriteOptions InheritDownBefore`
+
+`RewriteOptions InheritDownBefore` at server level, with the rules defined there:
+
+| VirtualHost | Protected? |
+|---|---|
+| has its own `RewriteEngine On` | yes |
+| `ProxyPass` only, no `RewriteEngine` | **no** |
+| has its own `RewriteOptions Inherit` | **no** (its own option replaces the server-level one) |
+
+It only helps VirtualHosts that already enable mod_rewrite. Not suitable as a safety net.
+
+## Recommended: `<If>` + `Require all denied` at server level
+
+File: [`apache/nemesiis-v4-global-if.conf`](../apache/nemesiis-v4-global-if.conf). Same patterns as Block 1 of the V4 candidate, expressed in `ap_expr`.
+
+Include it **once, outside any `<VirtualHost>`**, in a file that the main configuration loads (for example a file already pulled in by `Include conf.d/*.conf`). Existing per-VirtualHost includes can stay: the same file can also be included inside VirtualHosts.
+
+### Lab: Apache 2.4.58, 8 VirtualHost types, global include only
+
+51 cases from [`lab-test-nemesiis-rule.py`](../scripts/linux/lab-test-nemesiis-rule.py) against a backend VirtualHost.
+
+| VirtualHost type | Unexpected outcomes |
+|---|---|
+| `ProxyPass` only | 0 / 51 |
+| `RewriteRule ... [P,L]` | 0 / 51 |
+| `RewriteRule ... [R=301,L]` (redirect to another site) | 30 / 51: every request is redirected **before** the filter. Nothing is proxied, so the result does not matter for the backend |
+| `<Location />` with `Require ip` | 0 / 51 (the IP restriction still applies too) |
+| `<Location />` with `Require all granted` | 0 / 51 |
+| balancer (`balancer://`) | 0 / 51 |
+| `<Location />` with `AuthMerging Or` + `Require all granted` | 0 / 51 |
+| own `<If "true">` with `Require all granted` | 0 / 51 (the global deny was not overridden in this lab) |
+
+Other runs:
+
+- global include **plus** the same file included inside VirtualHosts: 0 / 51.
+
+Re-run the lab on your exact Apache version and on a copy of your real VirtualHost layout. Authorization merging is version- and configuration-dependent.
+
+### How it behaves
+
+- `<If>` sections are merged **after** `<Directory>`, `<Files>` and `<Location>`, so a `Require all granted` in a `<Location>` does not undo the deny.
+- `Require all denied` returns `403`. The access log shows `403`; the error log shows `AH01630: client denied by server configuration`.
+- The request is never proxied: check the backend log for the same time window.
+- Apache core still answers before the filter in some cases: `%00` in the path → `404`, `%u2028` in the path → `400`. Neither is proxied.
+
+### Known side effects and pitfalls
+
+- **Custom `ErrorDocument 403` is not served to blocked clients.** The internal redirect to the error page keeps the original `THE_REQUEST`, so the error page itself is denied and Apache falls back to its built-in 403 page. Cosmetic only. The error log shows a second `AH01630` line for the error page.
+- **`#` inside a pattern breaks `m#...#`.** The expression fails to compile. Use another delimiter, or keep `#` out of character classes.
+- **`unescape()`** decodes `%xx` but leaves `%2F` encoded; write patterns accordingly if you use it.
+- A VirtualHost that **redirects** everything (`[R]`, `Redirect`) is handled before the filter. That is harmless for the backend, but the test harness reports it as "not blocked".
+
+## Deployment sequence
+
+1. Read-only: list loaded includes (`httpd -t -D DUMP_INCLUDES`) and VirtualHosts (`httpd -S`). Note how many times the filter file is already included.
+2. Back up every file you will change. Use a suffix that the configuration does not load. With `Include conf.d/*.conf`, a `.bak` next to the file is not loaded; check your own glob first.
+3. Add one `Include` of the `<If>` file at server level, before the VirtualHosts it should protect. If an existing filter file is already included per VirtualHost, it can be rewritten in `<If>` form and included once more globally.
+4. `httpd -t`. Confirm with `DUMP_INCLUDES` that the count increased by one.
+5. Graceful reload in the approved window.
+6. From an external, authorized client, test every **public name** that reaches an IIS backend, on both ports 80 and 443:
+   - a benign request must reach IIS (check the `Server` header and the IIS log);
+   - a test request must get `403` from Apache, with an `AH01630` line in the error log.
+7. Keep the rollback command ready: copy the backup back, `httpd -t`, graceful reload.
+
+When a large configuration is later split into one file per VirtualHost, keep the global `Include` line in a file that is still loaded.
+
+## Checks when mapping a proxy
+
+- **Not every VirtualHost is live.** A VirtualHost whose public name resolves somewhere else never receives traffic through the proxy. Check DNS before spending effort on it, but protect it anyway.
+- **A `403` may come from an existing restriction.** Before reading a `403` as a filter block, check that a benign request to the same VirtualHost succeeds, and look at the error log: denials logged before the change come from something else.
+- **Balancers hide backends.** A `BalancerMember` marked as hot standby (`status=+H`) only receives traffic on failover, but it is still a route to that backend.
+- **Port-80 VirtualHosts are often forgotten.** Many only redirect to HTTPS; some proxy directly.
+- **Confirm the host before reading output.** Run `hostname` together with any inventory command (`Get-WebBinding`, `httpd -S`).
+- **An IIS `*:80` binding answers every `Host` header.** When no binding matches, HTTP.sys answers with `Server: Microsoft-HTTPAPI/2.0`.
+
+## References
+
+- [Apache: `<If>` directive](https://httpd.apache.org/docs/2.4/mod/core.html#if)
+- [Apache: expressions (ap_expr)](https://httpd.apache.org/docs/2.4/expr.html)
+- [Apache: how sections are merged](https://httpd.apache.org/docs/2.4/sections.html#merging)
+- [Apache: mod_authz_core, `Require` and `AuthMerging`](https://httpd.apache.org/docs/2.4/mod/mod_authz_core.html)
+- [Apache: `RewriteOptions`](https://httpd.apache.org/docs/2.4/mod/mod_rewrite.html#rewriteoptions)

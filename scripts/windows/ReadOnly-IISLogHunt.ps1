@@ -1,0 +1,35 @@
+# Read-only retrospective hunt in IIS W3C logs for NemesIIS-related request patterns.
+# Usage: .\ReadOnly-IISLogHunt.ps1 -LogRoot 'C:\inetpub\logs\LogFiles\W3SVC1' -Since 'YYYY-MM-DD'
+# REVIEW BEFORE USE. A match is an ATTEMPT CANDIDATE, not proof of code execution.
+# IIS logs only the fields enabled in the W3C configuration: cs-uri-stem and cs-uri-query
+# are required; request headers are not logged by default. Never commit the output.
+param(
+  [Parameter(Mandatory=$true)][string]$LogRoot,
+  [Parameter(Mandatory=$true)][datetime]$Since,
+  [switch]$Summary
+)
+if(-not (Test-Path -LiteralPath $LogRoot -PathType Container)){ throw 'LogRoot not found' }
+Write-Warning 'Large log folders can take a long time. Scope LogRoot and Since narrowly.'
+# Kept aligned with apache/nemesiis-v4-candidate.conf (case-insensitive .NET regex).
+$patterns = [ordered]@{
+  unicode_e2_80     = '%(25)?e2%(25)?80%(25)?(8[0-9ab]|9[cd]|a[89f])'
+  unicode_other     = '%(25)?(e2%(25)?81%(25)?9f|e1%(25)?9a%(25)?80|e3%(25)?80%(25)?80|c2%(25)?85|ef%(25)?bc%(25)?(8[29c]|9[0-9]))'
+  percent_u         = '%(25)?u(0085|1680|200[0-9ab]|201[cd]|202[89f]|205f|3000|ff0[29c]|ff1[0-9])'
+  cookieless_token  = '/\([A-Z]\([^)\s]*\)\)/'
+  cookieless_dotdot = '/\([A-Z]\([^)\s]*\)\)/\S*(/\.{2,}(/|\s)|\.{2,}(%20|\+)/)'
+  winsxs_aspx       = 'winsxs\S*\.aspx'
+  substatus_404_11  = '\s404\s11\s'
+}
+$files = Get-ChildItem -LiteralPath $LogRoot -Filter '*.log' -File -ErrorAction Continue | Where-Object { $_.LastWriteTime -ge $Since }
+Write-Output "Log files in scope: $($files.Count)"
+foreach($f in $files){
+  Write-Output "=== $($f.Name)"
+  foreach($k in $patterns.Keys){
+    $m = @(Select-String -LiteralPath $f.FullName -Pattern $patterns[$k] -ErrorAction Continue)
+    Write-Output ('  {0,-18} {1}' -f $k, $m.Count)
+    if(-not $Summary -and $m.Count){ $m | Select-Object -First 20 | ForEach-Object { '    ' + $_.Line } }
+  }
+}
+Write-Output ('# completed UTC ' + (Get-Date).ToUniversalTime().ToString('o') + ' - candidates only; correlate with proxy logs and host triage.')
+# Note: substatus 404.11 (double escaping rejected by IIS request filtering) is listed for
+# context: such requests reached IIS but were refused before the application.

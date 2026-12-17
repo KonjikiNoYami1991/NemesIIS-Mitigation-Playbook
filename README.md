@@ -1,0 +1,211 @@
+<div align="center">
+
+# 🛡️ NemesIIS Mitigation Playbook
+
+### Keep legacy IIS alive behind Apache while CVE-2026-142748 is out there
+
+**Lab-tested Apache filter · one include covers every VirtualHost · read-only triage scripts · honest evidence rules**
+
+[![CVE](https://img.shields.io/badge/CVE-2026--142748-critical?style=for-the-badge&color=b60205)](https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-142748)
+[![CISA KEV](https://img.shields.io/badge/CISA-KEV-b60205?style=for-the-badge)](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)
+![Lab](https://img.shields.io/badge/lab-0%2F51%20bypasses-2ea44f?style=for-the-badge)
+<br>
+![Apache](https://img.shields.io/badge/Apache-2.4-d22128?style=flat-square&logo=apache)
+![IIS](https://img.shields.io/badge/IIS-ASP.NET%204.x-5c2d91?style=flat-square&logo=windows)
+![Docker](https://img.shields.io/badge/Docker-ready-2496ed?style=flat-square&logo=docker&logoColor=white)
+![Status](https://img.shields.io/badge/status-experimental-orange?style=flat-square)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
+
+🇬🇧 **English** · [🇮🇹 Italiano](README.it.md)
+
+[Quick start](#-quick-start) · [The filter](#-the-filter) · [Lab results](#-lab-results) · [Docs](#-documentation) · [Scripts](#-scripts)
+
+</div>
+
+> [!WARNING]
+> **A compensating control, not a fix.** Nothing here is a vendor patch or a guarantee. Test every rule and command in a non-production environment first. Prefer official updates and supported platforms.
+
+---
+
+## 💥 Why this exists
+
+**NemesIIS** (CVE-2026-142748) is an unauthenticated remote code execution in ASP.NET on IIS. It is actively exploited and listed in CISA KEV. Supported Windows versions got a patch. **Windows Server 2012 / 2012 R2 did not**: their extended support ended on October 13, 2026.
+
+If you still run those servers behind an Apache reverse proxy, the proxy is the one place where you can stop the attack today. This repository is a generic, lab-tested way to do that: the filter, the test harness, the pitfalls and the checklists.
+
+## 🧭 How it works
+
+```mermaid
+flowchart LR
+    A([🌍 Internet]) --> P{{"🛡️ Apache reverse proxy<br/>global #lt;If#gt; filter"}}
+    P -- "suspicious encoding" --> X[["⛔ 403<br/>never reaches IIS"]]
+    P -- "clean request" --> I["🖥️ IIS / ASP.NET<br/>(legacy, unpatched)"]
+    B([🕳️ direct access]) -.->|"bypasses the proxy:<br/>NOT protected"| I
+```
+
+The filter looks at the raw request line and blocks the Unicode tricks and encodings the attack depends on: single, double and mixed percent-encoding, `%u` forms, raw UTF-8 bytes, NUL and CR/LF.
+
+## ⚡ Quick start
+
+```bash
+# 1. See what Apache really loads (read-only)
+httpd -t -D DUMP_INCLUDES
+httpd -S
+
+# 2. Prove the filter on a throwaway local Apache first
+python3 -I scripts/linux/lab-test-nemesiis-rule.py --host 127.0.0.1 --port 8080
+```
+
+```apache
+# 3. Include it ONCE at server level, outside any <VirtualHost>
+Include conf/filters/nemesiis-v4-global-if.conf
+```
+
+```bash
+# 4. Check, reload, then test from outside
+httpd -t && httpd -k graceful
+python3 -I scripts/linux/lab-test-nemesiis-rule.py --authorized --tls \
+    --host <public address> --port 443 --host-header <vhost name>
+```
+
+The full procedure, with backups and rollback, is in [docs/20](docs/20-global-coverage-if.md) and [docs/19](docs/19-docker-deployment.md).
+
+## 🧱 The filter
+
+| File | What it is | When to use it |
+|---|---|---|
+| ⭐ [`nemesiis-v4-global-if.conf`](apache/nemesiis-v4-global-if.conf) | V4 rules as `<If>` + `Require all denied` | **Recommended.** One server-level include protects every VirtualHost, including `ProxyPass`-only ones, balancers and `<Location>` blocks with their own `Require` |
+| [`nemesiis-v4-candidate.conf`](apache/nemesiis-v4-candidate.conf) | Same rules in `mod_rewrite`, plus optional blocks | Per-VirtualHost includes, or when you need the optional blocks |
+
+> [!TIP]
+> **Why `<If>`?** `mod_rewrite` rules are **not inherited** by VirtualHosts. With the `mod_rewrite` version, a VirtualHost without its `Include` is silently unprotected. The `<If>` version closes that gap with a single line. It is also safe to keep the per-VirtualHost includes as a second layer.
+
+## 🔬 Lab results
+
+Test harness: 51 cases (benign requests, every character family in every encoding, raw bytes).
+
+| Setup | Requests that got through |
+|---|---|
+| V4 `mod_rewrite`, Docker proxy + backend, Apache 2.4.72 | 🟢 **0 / 51** |
+| V4 global `<If>`, 7 VirtualHost types (proxy, rewrite `[P]`, balancer, `Require ip`, `Require all granted`, `AuthMerging Or`, own `<If>`) | 🟢 **0 / 51** each |
+| V4 global `<If>` + per-VirtualHost include together | 🟢 **0 / 51** |
+
+Details: [docs/18](docs/18-v4-candidate-lab-tests.md), [docs/20](docs/20-global-coverage-if.md).
+
+## 🧬 What V4 matches
+
+<details>
+<summary>Gaps that single-encoding filters usually leave, and how V4 handles them</summary>
+
+| Common gap | V4 |
+|---|---|
+| Mixed encoding (`%25e2%80%a8`) | ✅ every byte accepts `%xx` or `%25xx` |
+| `%25u` forms for U+201C/D, U+FF02, U+0085 | ✅ uniform `%u` / `%25u` handling |
+| Raw UTF-8 bytes in the request line | ✅ byte-level matching |
+| U+1680, U+2000-200B, U+202F, U+205F, U+3000, U+FF09, U+FF0C, fullwidth digits | ✅ from Microsoft's WAF expressions |
+| Encoded NUL; encoded CR/LF in the path | ✅ |
+| Cookieless-session token + dot segments | ⚙️ optional, off by default |
+| U+00A0, Windows-1252 `%93`/`%94` | ⚙️ optional, off (higher false-positive risk) |
+| Encoded straight quote followed by whitespace | ⚙️ optional, off (search forms) |
+
+</details>
+
+## ⚠️ Read this before trusting a 403
+
+> [!CAUTION]
+> - A file on disk, even with the right hash, **does not prove Apache loaded it**. Check `DUMP_INCLUDES`.
+> - A `403` **does not prove Apache blocked it**. Check who answered (`Server` header) and the error log (`AH01630`).
+> - Apache core may answer **first**: `%00` in the path → `404`, `%u2028` in the path → `400`.
+> - Headers and request bodies are **not inspected**.
+> - Anything that reaches IIS **without the proxy** is **not protected**.
+
+## 📚 Documentation
+
+<details open>
+<summary><b>🛡️ Filter and deployment</b></summary>
+
+| # | Document |
+|---|---|
+| 20 | ⭐ [Covering every VirtualHost with `<If>`: lab results, side effects, lessons](docs/20-global-coverage-if.md) |
+| 19 | [Deploying the filter to Apache in Docker](docs/19-docker-deployment.md) |
+| 18 | [V4 lab test record](docs/18-v4-candidate-lab-tests.md) |
+| 17 | [Public guidance update (December 2026) and gaps](docs/17-public-guidance-update.md) |
+| 16 | [Rule review checklist](docs/16-rule-review-checklist.md) |
+| 03 | [Apache mitigation approach](docs/03-apache.md) |
+
+</details>
+
+<details>
+<summary><b>🕵️ Investigation and operations</b></summary>
+
+| # | Document |
+|---|---|
+| 01 | [Scope, terminology and evidence standards](docs/01-scope.md) |
+| 02 | [Exposure assessment](docs/02-exposure.md) |
+| 04 | [HTTP validation and log attribution](docs/04-validation.md) |
+| 05 | [IIS compromise investigation](docs/05-investigation.md) |
+| 06 | [ASP.NET machine-key assessment](docs/06-machinekeys.md) |
+| 07 | [Rollback and residual risk](docs/07-rollback.md) |
+| 08 | [Experimental test matrix](docs/08-test-matrix.md) |
+| 09 | [What a bounded investigation can conclude](docs/09-investigation-conclusions.md) |
+| 10 | [Operational checklist](docs/10-operational-checklist.md) |
+| 11 | [End-to-end workflow](docs/11-end-to-end-workflow.md) |
+| 12 | [Validation record template](docs/12-validation-record-template.md) |
+| 13 | [Troubleshooting lessons](docs/13-failure-lessons.md) |
+| 14 | [Privacy review checklist](docs/14-privacy-review.md) |
+
+</details>
+
+## 🧰 Scripts
+
+| | Script | What it does |
+|---|---|---|
+| 🐧 | [`lab-test-nemesiis-rule.py`](scripts/linux/lab-test-nemesiis-rule.py) | Test harness: raw request lines, HTTP/HTTPS, Host header. Loopback only unless `--authorized` |
+| 🐧 | [`apache-log-hunt.sh`](scripts/linux/apache-log-hunt.sh) | Hunt past attempts in Apache access logs (`.gz` too) |
+| 🐧 | [`deploy-nemesiis-filter-docker.sh`](scripts/linux/deploy-nemesiis-filter-docker.sh) | ⚠️ **Changes config** with `--apply`. Dry run by default; backup, pre-validation, auto-restore, reload, rollback |
+| 🐧 | [`verify-apache.sh`](scripts/linux/verify-apache.sh) · [`proxy-check-readonly.sh`](scripts/linux/proxy-check-readonly.sh) | Syntax, version and modules, no reload |
+| 🪟 | [`ReadOnly-IISLogHunt.ps1`](scripts/windows/ReadOnly-IISLogHunt.ps1) | Hunt past attempts in IIS W3C logs |
+| 🪟 | [`ReadOnly-Persistence.ps1`](scripts/windows/ReadOnly-Persistence.ps1) | December 2026 IoCs, `w3wp.exe` children, Run keys |
+| 🪟 | [`ReadOnly-IISAudit.ps1`](scripts/windows/ReadOnly-IISAudit.ps1) · [`ReadOnly-UpdateAndIIS.ps1`](scripts/windows/ReadOnly-UpdateAndIIS.ps1) | IIS, worker processes, connections, hotfixes, audit policy |
+| 🪟 | [`ReadOnly-MachineKeyInventory.ps1`](scripts/windows/ReadOnly-MachineKeyInventory.ps1) | Counts explicit `machineKey` elements, never prints secrets |
+| 🪟 | [`ReadOnly-WebFileTriage.ps1`](scripts/windows/ReadOnly-WebFileTriage.ps1) | Scoped web-file triage by date |
+
+Everything is read-only except the deploy script with `--apply` / `--rollback`. The PowerShell scripts were not run in the lab (no Windows host). No script proves compromise or cleanliness on its own.
+
+## ✅ Seven rules of thumb
+
+1. **Check what is loaded**, not what is on disk.
+2. **Read-only first**, then backup, syntax check, and reload only with approval and a rollback plan.
+3. **Test from outside**, and find every path that reaches IIS directly.
+4. **Attribute every response**: Apache `403`, IIS `404.11` and Apache core `400` mean different things.
+5. **Correlate logs in UTC.**
+6. **Test real workflows**: banning one character can break an application.
+7. **Write down uncertainty**: *observed*, *not observed in tested scope*, *inconclusive*, *not tested*.
+
+## 🚦 Still to do (on your side)
+
+- [ ] Plan isolation, in-place upgrade or replacement of **Windows Server 2012 / 2012 R2**: there will be no patch.
+- [ ] Restrict direct access to IIS to the proxy and named management hosts.
+- [ ] Verify **every** public name on ports **80 and 443** is covered (`httpd -S`, `DUMP_INCLUDES`).
+- [ ] Hunt the logs for the period **before** the filter was deployed.
+- [ ] Run the log hunt for several weeks before enabling any optional block.
+- [ ] Review Microsoft's application-side interim controls with application owners.
+- [ ] Coordinate machine-key rotation once exposure is reduced.
+
+## 🔒 Privacy
+
+No real organization, hostname, IP address, identity, application path, machine key, credential, VirtualHost or raw log is published here. Before every commit, check content **and** Git metadata ([docs/14](docs/14-privacy-review.md)). Never publish script output without redaction.
+
+## 🔗 Sources
+
+Microsoft (MSRC, TechCommunity, Learn), Qualys, Datadog Security Labs, Tenable, Field Effect, Sophos X-Ops, Searchlight Cyber and the Apache HTTP Server documentation: see [references/SOURCES.md](references/SOURCES.md). Advisories change: recheck before acting.
+
+## 📄 License
+
+[MIT](LICENSE). The license grants reuse rights only: it adds no warranty, and the [Disclaimer](DISCLAIMER.md) still applies.
+
+<div align="center">
+
+**If this saved you a sleepless night, leave a ⭐**
+
+</div>
