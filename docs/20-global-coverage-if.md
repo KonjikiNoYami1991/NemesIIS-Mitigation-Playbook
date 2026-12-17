@@ -66,6 +66,28 @@ Re-run the lab on your exact Apache version and on a copy of your real VirtualHo
 - **`unescape()`** decodes `%xx` but leaves `%2F` encoded; write patterns accordingly if you use it.
 - A VirtualHost that **redirects** everything (`[R]`, `Redirect`) is handled before the filter. That is harmless for the backend, but the test harness reports it as "not blocked".
 
+## Block 1b: dot-only path segments
+
+Block 1 stops the code-injection stage (Unicode characters that become quotes, separators or line breaks). It does not stop the **precondition probe** described in public write-ups: `GET /` + about 240 padding characters + `/.../Default.aspx`. A `200` tells the scanner that legacy path handling is active on the application (target framework below 4.6.2, or none declared). Windows trims trailing dots and spaces, so `...`, `....` or `..%20` collapse to `..`, and Apache does not normalize them because they are not `..`.
+
+Block 1b denies any path segment made only of 3 or more dots and/or spaces, raw or encoded (`%2e`, `%252e`, `%20`, `%2520`), with `/`, a raw backslash, `%2f` or `%5c` as separators. The query string is not inspected.
+
+Lab results (Apache 2.4, `<If>` file and mod_rewrite file, same outcome):
+
+| Request path | Result |
+|---|---|
+| `/` + 240 × `A` + `/.../Default.aspx` | 403 |
+| `/%2e%2e%2e/x`, `/x/%252e%252e%252e/y`, `/a/.%2E./b` | 403 |
+| `/x/..%20/y`, `/x/....`, `/a/...?q=1` | 403 |
+| `/a%5c...%5cb`, `/a/...%2fb`, raw `GET /x\...\y` | 403 |
+| `/a/..b/`, `/a/...b/`, `/a/b...`, `/file.tar.gz`, `/v1.2.3/x` | 200 |
+| `/a/?q=/.../`, `/a/b?x=...` (dots in the query) | 200 |
+| `/a/.%20/b` (one dot and one space) | 200 |
+
+**Pitfall found while testing:** inside a quoted directive argument, `"\\"` collapses to a single backslash. A pattern written as `(/|\\|%5c)` becomes `(/|\|%5c)`, where `\|` is a literal pipe: the expression still compiles, `httpd -t` says `Syntax OK`, and the backslash and `%5c` alternatives silently stop matching. Write a backslash as `\x5c`.
+
+Before enabling it, search the access logs for legitimate dot-only segments (rare, but some download or versioning tools produce them).
+
 ## Deployment sequence
 
 1. Read-only: list loaded includes (`httpd -t -D DUMP_INCLUDES`) and VirtualHosts (`httpd -S`). Note how many times the filter file is already included.

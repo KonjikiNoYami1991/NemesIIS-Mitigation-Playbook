@@ -18,6 +18,7 @@ $patterns = [ordered]@{
   cookieless_token  = '/\([A-Z]\([^)\s]*\)\)/'
   cookieless_dotdot = '/\([A-Z]\([^)\s]*\)\)/\S*(/\.{2,}(/|\s)|\.{2,}(%20|\+)/)'
   winsxs_aspx       = 'winsxs\S*\.aspx'
+  dot_only_segment  = '/(\.|%(25)?2e|%(25)?20){3,}(/|\s|\?)'
   substatus_404_11  = '\s404\s11\s'
 }
 $files = Get-ChildItem -LiteralPath $LogRoot -Filter '*.log' -File -ErrorAction Continue | Where-Object { $_.LastWriteTime -ge $Since }

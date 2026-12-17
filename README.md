@@ -104,6 +104,7 @@ Details: [docs/18](docs/18-v4-candidate-lab-tests.md), [docs/20](docs/20-global-
 | Raw UTF-8 bytes in the request line | ✅ byte-level matching |
 | U+1680, U+2000-200B, U+202F, U+205F, U+3000, U+FF09, U+FF0C, fullwidth digits | ✅ from Microsoft's WAF expressions |
 | Encoded NUL; encoded CR/LF in the path | ✅ |
+| Dot-only path segments (`/.../`, `..%20`, encoded, backslash): the long-path precondition probe | ✅ block 1b |
 | Cookieless-session token + dot segments | ⚙️ optional, off by default |
 | U+00A0, Windows-1252 `%93`/`%94` | ⚙️ optional, off (higher false-positive risk) |
 | Encoded straight quote followed by whitespace | ⚙️ optional, off (search forms) |

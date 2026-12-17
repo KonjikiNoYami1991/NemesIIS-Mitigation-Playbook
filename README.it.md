@@ -104,6 +104,7 @@ Dettagli: [docs/18](docs/18-v4-candidate-lab-tests.md), [docs/20](docs/20-global
 | Byte UTF-8 grezzi nella riga di richiesta | ✅ confronto a livello di byte |
 | U+1680, U+2000-200B, U+202F, U+205F, U+3000, U+FF09, U+FF0C, cifre fullwidth | ✅ dalle espressioni WAF di Microsoft |
 | NUL codificato; CR/LF codificati nel percorso | ✅ |
+| Segmenti di soli punti (`/.../`, `..%20`, codificati, backslash): la sonda di precondizione a percorso lungo | ✅ blocco 1b |
 | Token di sessione cookieless + segmenti con punti | ⚙️ opzionale, disattivato |
 | U+00A0, virgolette Windows-1252 `%93`/`%94` | ⚙️ opzionale, disattivato (più falsi positivi) |
 | Virgolette dritte codificate seguite da spazio | ⚙️ opzionale, disattivato (moduli di ricerca) |
