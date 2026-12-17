@@ -143,6 +143,7 @@ I documenti sono in inglese.
 
 | # | Documento |
 |---|---|
+| 21 | ⭐ [Verifica interattiva di compromissione, un passo di sola lettura alla volta](docs/21-interactive-compromise-check.md) |
 | 01 | [Ambito, terminologia e standard delle evidenze](docs/01-scope.md) |
 | 02 | [Analisi dell'esposizione](docs/02-exposure.md) |
 | 04 | [Validazione HTTP e attribuzione nei log](docs/04-validation.md) |

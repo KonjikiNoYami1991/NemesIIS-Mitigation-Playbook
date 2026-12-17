@@ -141,6 +141,7 @@ Details: [docs/18](docs/18-v4-candidate-lab-tests.md), [docs/20](docs/20-global-
 
 | # | Document |
 |---|---|
+| 21 | ⭐ [Interactive compromise check, one read-only step at a time](docs/21-interactive-compromise-check.md) |
 | 01 | [Scope, terminology and evidence standards](docs/01-scope.md) |
 | 02 | [Exposure assessment](docs/02-exposure.md) |
 | 04 | [HTTP validation and log attribution](docs/04-validation.md) |
