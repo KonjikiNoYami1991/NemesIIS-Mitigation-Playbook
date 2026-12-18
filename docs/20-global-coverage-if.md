@@ -126,6 +126,37 @@ Not tested: an IIS backend, TLS, HTTP/2.
 - **Redirects run before access checks.** A VirtualHost or path that only redirects (`Redirect`, `RewriteRule [R]`) answers `301`/`302` before the `<If>` denial; it forwards nothing to IIS.
 - **Check who answers.** A name whose public DNS points to another server (different `Server` header) is not covered by the proxy at all.
 
+## Optional blocks 3 and 4 in `<If>` form
+
+`nemesiis-v4-global-if.conf` now carries the optional blocks 3 and 4 at the end of the file, **commented out**, with the same logic as the `mod_rewrite` file. Both stay off by default: they trade a small gain in coverage for a higher false-positive risk.
+
+| Block | Matches | Main false-positive risk |
+|---|---|---|
+| 3 | U+00A0 and Windows-1252 smart quotes `%93`/`%94` (encoded, `%u`, double-encoded, raw) | text pasted from word processors into GET forms |
+| 4 | Encoded straight quote (`%22`, `%u0022`, double-encoded) immediately followed by encoded whitespace or `+` | GET search forms that submit "quoted phrases" |
+
+To enable one, remove the `#` from its three lines (`<If ...>`, `Require all denied`, `</If>`), run `httpd -t`, then reload.
+
+Notes:
+
+- `+` is written as `[+]` in block 4: a backslash inside the quoted directive argument is avoided on purpose (see block 1b).
+- Both blocks inspect the request line only. POST bodies, where most application traffic carries its data, are not affected, and are not protected either.
+- **Block 4 is not SQL injection protection.** Typical SQL injection payloads use single quotes and comment syntax (`'/**/AND`), which block 4 does not match. Vulnerability scanners commonly send payloads that match block 4; check whether any match comes from a real form before enabling it.
+
+### Lab: Apache 2.4.72, reverse proxy + backend
+
+Same lab as the V4.1 section (global include, plus the same file included again in one VirtualHost). The harness has new cases: `%u00a0`, raw U+00A0, raw `\x93`/`\x94`, quote + LF in the query, quote + space in the path, and benign cases that must pass (U+2013 EN DASH encoded and raw, U+2019, a quoted phrase not followed by whitespace, a single quote followed by a space).
+
+| Configuration | Harness flags | Unexpected results |
+|---|---|---|
+| `<If>` file, blocks 3 and 4 enabled | `--expect-block-optional --expect-block-structural` | 0 / 77, both VirtualHosts |
+| `<If>` file as published (3 and 4 off) | none | 0 / 77, both VirtualHosts |
+| `mod_rewrite` file, blocks 3 and 4 enabled | `--expect-block-optional --expect-block-structural` | 0 / 77, both VirtualHosts |
+
+### Before enabling them in production
+
+Count matches in the access logs over several weeks, on the request line only, and split them into requests already answered with `403`/`400` and requests that passed. Only the second group would change behaviour: look at its paths and query parameter names. Search-like parameter names (`q`, `search`, `text`) answered with `200` point to legitimate users; paths answered with `404` and known scanner paths point to noise.
+
 ## Deployment sequence
 
 1. Read-only: list loaded includes (`httpd -t -D DUMP_INCLUDES`) and VirtualHosts (`httpd -S`). Note how many times the filter file is already included.

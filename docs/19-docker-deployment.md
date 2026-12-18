@@ -46,7 +46,7 @@ Limits: the pre-validation container does not receive the original container's e
 | 3. U+00A0, Windows-1252 `%93`/`%94` | off | logs show no legitimate occurrences |
 | 4. Encoded straight quote followed by whitespace | off | no search form or application path submits quoted phrases, or the block is scoped to specific paths |
 
-Uncomment both the `RewriteCond` and the `RewriteRule` lines of an optional block. Run the log hunt over at least several weeks of traffic first.
+Uncomment both the `RewriteCond` and the `RewriteRule` lines of an optional block (`mod_rewrite` file), or the three lines of its `<If>` section (`<If>` file). Run the log hunt over at least several weeks of traffic first.
 
 ## Validation after deployment
 

@@ -75,7 +75,7 @@ The full procedure, with backups and rollback, is in [docs/20](docs/20-global-co
 | File | What it is | When to use it |
 |---|---|---|
 | ⭐ [`nemesiis-v4-global-if.conf`](apache/nemesiis-v4-global-if.conf) | V4 rules as `<If>` + `Require all denied` | **Recommended.** One server-level include protects every VirtualHost, including `ProxyPass`-only ones, balancers and `<Location>` blocks with their own `Require` |
-| [`nemesiis-v4-candidate.conf`](apache/nemesiis-v4-candidate.conf) | Same rules in `mod_rewrite`, plus optional blocks | Per-VirtualHost includes, or when you need the optional blocks |
+| [`nemesiis-v4-candidate.conf`](apache/nemesiis-v4-candidate.conf) | Same rules in `mod_rewrite`; optional blocks 3 and 4 are in both files | Per-VirtualHost includes |
 
 > [!TIP]
 > **Why `<If>`?** `mod_rewrite` rules are **not inherited** by VirtualHosts. With the `mod_rewrite` version, a VirtualHost without its `Include` is silently unprotected. The `<If>` version closes that gap with a single line. It is also safe to keep the per-VirtualHost includes as a second layer.

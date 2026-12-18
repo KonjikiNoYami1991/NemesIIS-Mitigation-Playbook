@@ -104,18 +104,28 @@ OPTIONAL_CASES = [
     ("u00a0-enc", b"/q?t=a%C2%A0b", "block"),
     ("cp1252-quote-93", b"/q?t=%93x%94", "block"),
     ("cp1252-quote-double", b"/q?t=%2593", "block"),
+    ("u00a0-iis-u", b"/q?t=a%u00a0b", "block"),
+    ("u00a0-raw", b"/q?t=a\xc2\xa0b", "block"),
+    ("cp1252-quote-raw", b"/q?t=\x93x\x94", "block"),
 ]
 
 STRUCTURAL_CASES = [
     ("quote-then-space", b"/p.aspx?x=%22%20a", "block"),
     ("quote-then-plus-double", b"/p.aspx?x=%2522+a", "block"),
     ("quote-u0022-then-tab", b"/p.aspx?x=%u0022%09", "block"),
+    ("quote-then-lf-query", b"/p.aspx?x=%22%0Aa", "block"),
+    ("quote-then-space-path", b"/a%22%20b/p.aspx", "block"),
 ]
 
 ALWAYS_PASS_CASES = [
     ("benign-quote-no-space", b"/q?t=%22abc%22", "pass"),
     ("benign-en-dash-u2013-dbl", b"/q?t=%25E2%2580%2593", "pass"),
     ("benign-nbsp-free-latin1", b"/q?t=citt%C3%A0", "pass"),
+    ("benign-en-dash-u2013", b"/q?t=a%E2%80%93b", "pass"),
+    ("benign-en-dash-u2013-raw", b"/q?t=a\xe2\x80\x93b", "pass"),
+    ("benign-right-quote-u2019", b"/q?t=l%E2%80%99acqua", "pass"),
+    ("benign-quoted-phrase-end", b"/q?t=%22via%22&p=1", "pass"),
+    ("benign-single-quote-space", b"/q?t=d%27%20acqua", "pass"),
 ]
 
 
