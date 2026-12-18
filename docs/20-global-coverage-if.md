@@ -157,6 +157,8 @@ Same lab as the V4.1 section (global include, plus the same file included again 
 
 Count matches in the access logs over several weeks, on the request line only, and split them into requests already answered with `403`/`400` and requests that passed. Only the second group would change behaviour: look at its paths and query parameter names. Search-like parameter names (`q`, `search`, `text`) answered with `200` point to legitimate users; paths answered with `404` and known scanner paths point to noise.
 
+[`optional-blocks-log-review.pl`](../scripts/linux/optional-blocks-log-review.pl) does this count, before and after enabling; the full procedure is in [docs/22](22-production-verification.md).
+
 ## Deployment sequence
 
 1. Read-only: list loaded includes (`httpd -t -D DUMP_INCLUDES`) and VirtualHosts (`httpd -S`). Note how many times the filter file is already included.
@@ -167,6 +169,7 @@ Count matches in the access logs over several weeks, on the request line only, a
 6. From an external, authorized client, test every **public name** that reaches an IIS backend, on both ports 80 and 443:
    - a benign request must reach IIS (check the `Server` header and the IIS log);
    - a test request must get `403` from Apache, with an `AH01630` line in the error log.
+   - [`external-block-test.sh`](../scripts/linux/external-block-test.sh) runs these probes for a list of names; [`proxy-rules-verify.sh`](../scripts/linux/proxy-rules-verify.sh) confirms the deployed rules match the published file and are live ([docs/22](22-production-verification.md)).
 7. Keep the rollback command ready: copy the backup back, `httpd -t`, graceful reload.
 
 When a large configuration is later split into one file per VirtualHost, keep the global `Include` line in a file that is still loaded.

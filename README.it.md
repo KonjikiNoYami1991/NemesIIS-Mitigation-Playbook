@@ -145,6 +145,7 @@ I documenti sono in inglese.
 | # | Documento |
 |---|---|
 | 21 | ⭐ [Verifica interattiva di compromissione, un passo di sola lettura alla volta](docs/21-interactive-compromise-check.md) |
+| 22 | [Verificare un proxy in produzione e attivare i blocchi opzionali 3 e 4](docs/22-production-verification.md) (in inglese) |
 | 01 | [Ambito, terminologia e standard delle evidenze](docs/01-scope.md) |
 | 02 | [Analisi dell'esposizione](docs/02-exposure.md) |
 | 04 | [Validazione HTTP e attribuzione nei log](docs/04-validation.md) |
@@ -169,6 +170,9 @@ I documenti sono in inglese.
 | 🐧 | [`apache-log-hunt.sh`](scripts/linux/apache-log-hunt.sh) | Cerca tentativi passati nei log di accesso Apache (anche `.gz`) |
 | 🐧 | [`deploy-nemesiis-filter-docker.sh`](scripts/linux/deploy-nemesiis-filter-docker.sh) | ⚠️ **Modifica la configurazione** con `--apply`. Di default prova a secco; backup, pre-validazione, ripristino automatico, reload, rollback |
 | 🐧 | [`verify-apache.sh`](scripts/linux/verify-apache.sh) · [`proxy-check-readonly.sh`](scripts/linux/proxy-check-readonly.sh) | Sintassi, versione e moduli, senza reload |
+| 🐧 | [`proxy-rules-verify.sh`](scripts/linux/proxy-rules-verify.sh) | Regole installate vs file pubblicato, struttura, include, reload più recente del file. Sola lettura |
+| 🐧 | [`external-block-test.sh`](scripts/linux/external-block-test.sh) | Test esterni per host (blocchi + richieste innocue simili) con verdetto. Solo host autorizzati |
+| 🐧 | [`optional-blocks-log-review.pl`](scripts/linux/optional-blocks-log-review.pl) | Analisi dei log per i blocchi opzionali 3 e 4, prima e dopo l'attivazione. Sola lettura |
 | 🪟 | [`ReadOnly-IISLogHunt.ps1`](scripts/windows/ReadOnly-IISLogHunt.ps1) | Cerca tentativi passati nei log W3C di IIS |
 | 🪟 | [`ReadOnly-Persistence.ps1`](scripts/windows/ReadOnly-Persistence.ps1) | IoC di dicembre 2026, processi figli di `w3wp.exe`, chiavi Run |
 | 🪟 | [`ReadOnly-IISAudit.ps1`](scripts/windows/ReadOnly-IISAudit.ps1) · [`ReadOnly-UpdateAndIIS.ps1`](scripts/windows/ReadOnly-UpdateAndIIS.ps1) | IIS, processi worker, connessioni, hotfix, criteri di audit |

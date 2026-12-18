@@ -143,6 +143,7 @@ Details: [docs/18](docs/18-v4-candidate-lab-tests.md), [docs/20](docs/20-global-
 | # | Document |
 |---|---|
 | 21 | ⭐ [Interactive compromise check, one read-only step at a time](docs/21-interactive-compromise-check.md) |
+| 22 | [Verifying a deployed proxy and enabling optional blocks 3 and 4](docs/22-production-verification.md) |
 | 01 | [Scope, terminology and evidence standards](docs/01-scope.md) |
 | 02 | [Exposure assessment](docs/02-exposure.md) |
 | 04 | [HTTP validation and log attribution](docs/04-validation.md) |
@@ -167,6 +168,9 @@ Details: [docs/18](docs/18-v4-candidate-lab-tests.md), [docs/20](docs/20-global-
 | 🐧 | [`apache-log-hunt.sh`](scripts/linux/apache-log-hunt.sh) | Hunt past attempts in Apache access logs (`.gz` too) |
 | 🐧 | [`deploy-nemesiis-filter-docker.sh`](scripts/linux/deploy-nemesiis-filter-docker.sh) | ⚠️ **Changes config** with `--apply`. Dry run by default; backup, pre-validation, auto-restore, reload, rollback |
 | 🐧 | [`verify-apache.sh`](scripts/linux/verify-apache.sh) · [`proxy-check-readonly.sh`](scripts/linux/proxy-check-readonly.sh) | Syntax, version and modules, no reload |
+| 🐧 | [`proxy-rules-verify.sh`](scripts/linux/proxy-rules-verify.sh) | Deployed rules vs published file, structure, includes, reload newer than the file. Read-only |
+| 🐧 | [`external-block-test.sh`](scripts/linux/external-block-test.sh) | External probes per host (blocks + benign lookalikes) with a verdict. Authorized hosts only |
+| 🐧 | [`optional-blocks-log-review.pl`](scripts/linux/optional-blocks-log-review.pl) | Access-log review for optional blocks 3 and 4, before and after enabling. Read-only |
 | 🪟 | [`ReadOnly-IISLogHunt.ps1`](scripts/windows/ReadOnly-IISLogHunt.ps1) | Hunt past attempts in IIS W3C logs |
 | 🪟 | [`ReadOnly-Persistence.ps1`](scripts/windows/ReadOnly-Persistence.ps1) | December 2026 IoCs, `w3wp.exe` children, Run keys |
 | 🪟 | [`ReadOnly-IISAudit.ps1`](scripts/windows/ReadOnly-IISAudit.ps1) · [`ReadOnly-UpdateAndIIS.ps1`](scripts/windows/ReadOnly-UpdateAndIIS.ps1) | IIS, worker processes, connections, hotfixes, audit policy |
