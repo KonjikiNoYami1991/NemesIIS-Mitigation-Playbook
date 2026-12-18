@@ -221,18 +221,83 @@ $h=@{}; Get-ChildItem "$env:SystemDrive\inetpub\logs\LogFiles\W3SVC*\*.log" | Wh
 - **Clients that bypass the proxy:** they show up here with their own addresses. The filter does not protect them.
 - **Firewall rules:** use this list, plus the inbound connections, to scope the rules before re-enabling a firewall profile (Step 12b).
 
+### Step 13d: what one client address did
+
+Use this for an address from Step 13c that does not go through the proxy, or one you do not recognise.
+
+```powershell
+$ip='203.0.113.10'; $r=@(Get-ChildItem "$env:SystemDrive\inetpub\logs\LogFiles\W3SVC*\*.log" | Where-Object { $_.LastWriteTime -ge $since } | Sort-Object LastWriteTime | Select-String -SimpleMatch " $ip "); "lines: $($r.Count)"; $r | ForEach-Object { $f=$_.Line -split ' '; [pscustomobject]@{ K=("{0}  {1} {2}  -> {3}.{4}  UA={5}" -f (Split-Path (Split-Path $_.Path) -Leaf),$f[3],$f[4].Substring(0,[Math]::Min(70,$f[4].Length)),$f[-4],$f[-3],$f[9].Substring(0,[Math]::Min(45,$f[9].Length))); T="$($f[0]) $($f[1])" } } | Group-Object K | Sort-Object Count -Descending | Select-Object -First 20 | ForEach-Object { "{0,5}  {1}`n       from {2} to {3} (UTC)" -f $_.Count,$_.Name,($_.Group | Select-Object -First 1).T,($_.Group | Select-Object -Last 1).T }
+```
+
+- **Normal:** pages, static files and API calls of the application, answered `200`, with browser or client-software user agents. This is real use.
+- **Red flags:** varied paths answered `400`, `404` or `404.11`, scanner user agents, or NemesIIS probes. Someone is using the unfiltered path.
+- **Your own address may be on the list.** If your organisation's public egress address shows up here, traffic from inside your network probably reaches the server without the proxy (for example through hairpin NAT on the perimeter firewall). Those requests bypass the filter, and **filter tests run from inside the network can give misleading results**. Test from outside, and ask the perimeter team which sources the direct path accepts.
+- **A `200` from a JSON authentication API does not mean a successful login.** Many APIs report errors in the response body. Only the application's own log can tell.
+
+### Step 13e: what the host was doing at a given time
+
+Use this to explain an odd hour (an access at night, worker processes started at an unexpected time).
+
+```powershell
+$a=[datetime]'YYYY-MM-DD HH:mm'; $b=[datetime]'YYYY-MM-DD HH:mm'   # LOCAL time
+Get-WinEvent -FilterHashtable @{LogName='Application','System'; StartTime=$a; EndTime=$b} -ErrorAction SilentlyContinue | Sort-Object TimeCreated | Select-Object -First 50 | ForEach-Object { $m=(($_.Message -split "`r?`n")[0]) -replace '\s+',' '; if (-not $m) { $m='' }; "{0:HH:mm:ss}  {1,-11} {2,-34} {3,5}  {4}" -f $_.TimeCreated,$_.LogName,$_.ProviderName,$_.Id,$m.Substring(0,[Math]::Min(90,$m.Length)) }
+```
+
+| Event | Meaning |
+|---|---|
+| WAS 5186 | A worker process **shut down for inactivity** (idle timeout, 20 minutes by default). The next request starts a new one, so a `w3wp` start time usually equals the first request after a quiet period. |
+| Windows Update, Modules Installer, Optimize drives, Application Experience starting and stopping | Windows automatic maintenance. |
+| WMI Performance Adapter starting and stopping repeatedly | Something reads performance counters, usually monitoring or management agents. |
+| Windows Error Reporting 1001 with an empty fault bucket, next to maintenance | Usually a service report, not an application crash. Check its "Event Name" field if in doubt. |
+| VSS (for example 8224) or backup-agent events | A backup that uses VSS ran in the window. Their absence does not exclude a hypervisor-level backup without quiescing. |
+
+A backup never explains HTTP requests: it works below the operating system and does not browse the application.
+
 ## Typical outcome and follow-ups
 
 A host where every step is clean, while the logs show many refused attempts, can be reported as **targeted, no evidence of execution in the sources checked**. Typical follow-ups are hardening items, not incident response:
 
 1. Fix the precondition in the application: target framework 4.6.2 or later, or legacy path handling disabled.
 2. Turn on the firewall profile actually in use, with scoped rules. Bind local-only services to `127.0.0.1`.
-3. Rotate clear-text credentials found in scripts, and move file transfers to FTPS or SFTP.
+3. Rotate clear-text credentials found in scripts (also any that were pasted into tickets or chats), and move file transfers to FTPS or SFTP. See "Credentials in scheduled scripts" below.
 4. Increase log sizes, enable Process Creation auditing, and log `X-Forwarded-For`.
 5. Reboot to apply pending updates. Plan the removal of end-of-life components and unused CLR 2.0 pools.
 6. Do not browse from servers.
+
+## Credentials in scheduled scripts
+
+Batch files often hold passwords in clear text because Windows offers no machine-wide credential store for scripts:
+
+- **Credential Manager is per user.** Entries are protected with the user's DPAPI key. `SYSTEM`, a scheduled task's account or another administrator cannot read what you saved. The "persistent" options of `cmdkey` mean "keep after logoff" or "roam with the profile", not "available to everyone".
+- **`ftp.exe` never reads Credential Manager.** It takes the user name and password from its script file (`-s:`), which is why they end up in the batch file.
+- **Group Managed Service Accounts need a domain.** They are not available on a workgroup server.
+
+Options that work on Windows Server 2012 R2 with PowerShell 4.0, best first:
+
+1. **SFTP with an SSH key** (no password anywhere). Use a scriptable client that supports SFTP, such as WinSCP, instead of `ftp.exe`. Keep the private key in a file that only the task's account can read.
+2. **A DPAPI-encrypted password file.** Create it once, running PowerShell **as the task's account** (for `SYSTEM`, through a one-off scheduled task):
+
+   ```powershell
+   Read-Host 'Password' -AsSecureString | ConvertFrom-SecureString | Set-Content -LiteralPath 'C:\path\to\task.cred'   # WRITES a file
+   ```
+
+   At run time, the script reads it back and passes the password to the client:
+
+   ```powershell
+   $sec=Get-Content -LiteralPath 'C:\path\to\task.cred' | ConvertTo-SecureString
+   ```
+
+   Only that account on that machine can decrypt it. A copy of the file, in a backup or pasted elsewhere, is useless.
+3. **If the batch file has to stay for now,** reduce the damage:
+   - restrict its NTFS permissions to administrators and the task's account;
+   - give the transfer account the least privilege (one folder, only the operations needed);
+   - on the remote server, accept that account only from this host's address.
 
 Sources:
 
 - [Enhanced Logging for IIS 8.5](https://learn.microsoft.com/en-us/iis/get-started/whats-new-in-iis-85/enhanced-logging-for-iis85)
 - [HttpRuntimeSection.MaxUrlLength](https://learn.microsoft.com/en-us/dotnet/api/system.web.configuration.httpruntimesection.maxurllength)
+- [cmdkey](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/cmdkey)
+- [ConvertFrom-SecureString](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.security/convertfrom-securestring)
+- [ProtectedData class (DPAPI)](https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.protecteddata)
+- [WinSCP .NET assembly and scripting](https://winscp.net/eng/docs/library)
