@@ -25,4 +25,10 @@ These are background sources, not proof that any sample in this repository is a 
 - [Apache: mod_authz_core (`Require`, `AuthMerging`)](https://httpd.apache.org/docs/2.4/mod/mod_authz_core.html)
 - [Apache: `RewriteOptions`](https://httpd.apache.org/docs/2.4/mod/mod_rewrite.html#rewriteoptions)
 
+## Added 2026-12-18 (see docs/17-public-guidance-update.md, section 9)
+
+- [Microsoft TechCommunity: CVE-2026-105519 upgrade guidance and Azure WAF mitigations](https://techcommunity.microsoft.com/blog/azurenetworksecurityblog/addressing-cve-2026-105519-upgrade-guidance-and-azure-waf-mitigations/4581166): access-restriction bypass, December 10 out-of-band update, managed rules 930100/930110/99001023.
+- [Sophos IoC list for NemesIIS (GitHub CSV)](https://github.com/sophoslabs/IoCs/blob/master/NemesIIS_IOCs_Dec2026.csv)
+- [Apache HTTP Server 2.4 security vulnerabilities](https://httpd.apache.org/security/vulnerabilities_24.html): 2.4.72 still the latest release on 2026-12-18.
+
 Check current availability, accuracy, and vendor updates before relying on these references.

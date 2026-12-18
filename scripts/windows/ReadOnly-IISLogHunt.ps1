@@ -20,6 +20,7 @@ $patterns = [ordered]@{
   winsxs_aspx       = 'winsxs\S*\.aspx'
   dot_only_segment  = '/(\.|%(25)?2e|%(25)?20){3,}(/|\s|\?)'
   substatus_404_11  = '\s404\s11\s'
+  ua_nemesiis_go    = 'nemesiis-go'   # needs the cs(User-Agent) field enabled
 }
 $files = Get-ChildItem -LiteralPath $LogRoot -Filter '*.log' -File -ErrorAction Continue | Where-Object { $_.LastWriteTime -ge $Since }
 Write-Output "Log files in scope: $($files.Count)"

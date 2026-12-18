@@ -7,7 +7,7 @@ $ErrorActionPreference = 'Continue'
 # Indicator names from public advisories, including December 2026 detection guidance.
 $names = @('iis.exe','iisadmin.exe','iisadmin.exe.exe','sihosts.exe','dll.exe',
            'windows-check-tools.exe','jer1.exe','s.exe','SweetPotato.exe','GodPotato.exe','PrintSpoofer.exe',
-           'xmrig.exe','1.exe')
+           'xmrig.exe','1.exe','iis2.exe')
 $paths = @("$env:windir\Temp\svchost.exe","$env:ProgramData\windows-check-tools.exe",
            "$env:windir\System32\drivers\WinRing0x64.sys","$env:windir\Temp\WinRing0x64.sys")
 
@@ -28,6 +28,11 @@ Write-Output '=== Candidate files at published paths (existence only) ==='
 foreach($p in $paths){ if(Test-Path -LiteralPath $p){ Get-Item -LiteralPath $p -Force | Select-Object FullName,CreationTime,LastWriteTime,Length } }
 foreach($p in @("$env:ProgramData","$env:windir\Temp")){
   Get-ChildItem -LiteralPath $p -Filter 'watchdog.vbs' -File -Force -ErrorAction SilentlyContinue | Select-Object FullName,CreationTime,LastWriteTime
+}
+# Command-output files reported by Field Effect (kh_of / kh_ef) in the temp folders used by w3wp.exe.
+foreach($p in @("$env:windir\Temp","$env:windir\ServiceProfiles\NetworkService\AppData\Local\Temp")){
+  Get-ChildItem -LiteralPath $p -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^kh_(of|ef)' } |
+    Select-Object FullName,CreationTime,LastWriteTime,Length
 }
 
 Write-Output '=== Candidate scheduled tasks ==='

@@ -23,6 +23,8 @@ P[raw_utf8_logged]='\\x(e2\\x80\\x(8[0-9ab]|9[cd]|a[89f])|e2\\x81\\x9f|e1\\x9a\\
 P[cookieless_token]='/\([A-Z]\([^)\s]*\)\)/'
 P[cookieless_dotdot]='/\([A-Z]\([^)\s]*\)\)/[^\s?]*(/\.{2,}(/|\?|\s|")|\.{2,}(%20|\+)/)'
 P[winsxs_aspx]='winsxs[^\s"]*\.aspx'
+# User agent reported by Field Effect (needs a log format that records User-Agent, e.g. combined):
+P[ua_nemesiis_go]='nemesiis-go'
 
 reader() { case "$1" in *.gz) zcat -- "$1" ;; *) cat -- "$1" ;; esac; }
 

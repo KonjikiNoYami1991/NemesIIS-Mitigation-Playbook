@@ -1,6 +1,6 @@
 # Public guidance update (December 2026) and impact on this playbook
 
-> **EXPERIMENTAL COMPENSATING MITIGATION, NOT A FIX.** This page summarises public sources read on 2026-12-17 and maps them to gaps that a proxy-only mitigation typically leaves. Re-read the sources before acting: advisories are still being revised.
+> **EXPERIMENTAL COMPENSATING MITIGATION, NOT A FIX.** This page summarises public sources read on 2026-12-17 (section 9: re-checked on 2026-12-18) and maps them to gaps that a proxy-only mitigation typically leaves. Re-read the sources before acting: advisories are still being revised.
 
 ## 1. Patch status for legacy Windows Server
 
@@ -88,6 +88,33 @@ A worm that spreads between internet-facing IIS servers makes internal direct-to
 
 Apache HTTP Server 2.4.72 (December 9, 2026) fixes 14 issues, including the critical mod_http2 flaw CVE-2026-137827 affecting 2.4.17-2.4.71. A proxy filter running on an older release adds its own exposure.
 
+## 9. Update 2026-12-18
+
+Sources re-read on 2026-12-18. None shows a dated change after 2026-12-17; the items below were published between December 14 and 17 and were missing here. The MSRC advisory did not render for automated reading, so its current text is **not verified**.
+
+| Topic | Fact | Source |
+|---|---|---|
+| Full reboot required | The December 8 .NET Framework update needs a full server restart; restarting IIS or recycling application pools is not enough. Sophos observed a server still compiling exploit code after two restarts because one package was missing: verify every installed build, not only the cumulative update. | Tenable, Sophos, Field Effect |
+| CVE-2026-145705 ("IIS2Bleed") | HTTP.sys out-of-bounds read, Important (CVSS 7.5), patched December 8. **Not fixed by the .NET update** and **not mitigated by a URI filter on the proxy**; no exploitation reported by Microsoft as of December 9. | Tenable, Qualys |
+| CVE-2026-105519 | Microsoft's dedicated post (updated December 17) describes an IIS access-restriction bypass, fixed by the December 10 out-of-band update. Its WAF custom rule inspects the decoded, lowercased URI path for a cookieless token (`/(x(`) followed later by a `..` segment right before `?`. This is the same shape as the optional `cookieless + dot segments` block of the V4 candidate, still **off by default** here. Windows Server 2012/2012 R2 are not mentioned. | Microsoft TechCommunity (CVE-2026-105519 post) |
+| Azure built-in rules | Azure Front Door DRS 2.0-2.2 now has managed rules 99001022 (NemesIIS) and 99001023 (CVE-2026-105519), **disabled by default**: they must be enabled explicitly. Relevant only to Azure WAF users. | Microsoft TechCommunity (both posts) |
+| Exploitation status | CISA KEV lists known ransomware use; Huntress counted 3,722 affected servers as of December 15; Field Effect (Update 12, December 16) confirms the self-propagating worm described by Microsoft. | Tenable, Field Effect |
+
+### New public indicators
+
+Verify against the current sources before use:
+
+- request headers `X-C`, `X-Cmd`, `X-NT`, `X-Marker` (**IIS and the default Apache formats do not log request headers**: absence in logs proves nothing);
+- user agent `nemesiis-go` (needs a log format that records the User-Agent);
+- command-output files `kh_of` / `kh_ef` and marker `KH-END`; `NEMESIIS` marker strings in temp-folder output (Sophos);
+- `finalnimagent.exe` saved as `iis2.exe`, `conhost.exe` dropped through Base64 `certutil` (Sophos); Sophos publishes a machine-readable IoC list on GitHub.
+
+Field Effect lists more task, service and Run-key names; they were not read verbatim for this update and are **not** added to the scripts.
+
+**Changes in this repository:** `ReadOnly-Persistence.ps1` now also looks for `iis2.exe` and for `kh_of*` / `kh_ef*` files in the temp folders used by `w3wp.exe`; `apache-log-hunt.sh` and `ReadOnly-IISLogHunt.ps1` gain the `ua_nemesiis_go` family. These remain triage aids: a clean result does not exclude compromise.
+
+**Impact on the playbook:** the proxy filter does not address IIS2Bleed or the reboot gap on patchable hosts. On Windows Server 2012/2012 R2 nothing has changed: no fix is listed, isolation, upgrade or replacement remain the only real remediation.
+
 ## Sources
 
 - [Microsoft TechCommunity: NemesIIS upgrade guidance and Azure WAF mitigations](https://techcommunity.microsoft.com/blog/azurenetworksecurityblog/addressing-nemesiis-cve-2026-142748-upgrade-guidance-and-azure-waf-mitigations/4580359)
@@ -96,3 +123,7 @@ Apache HTTP Server 2.4.72 (December 9, 2026) fixes 14 issues, including the crit
 - [Tenable: NemesIIS FAQ](https://www.tenable.com/blog/cve-2026-142748-nemesiis-faq-remote-code-execution-in-microsoft-iis-asp-net-framework)
 - [Microsoft Learn: Extended Security Updates overview](https://learn.microsoft.com/en-us/windows-server/get-started/extended-security-updates-overview)
 - [oss-security: Apache HTTP Server 2.4.72 announcement](https://openwall.com/lists/oss-security/2026/12/09/29)
+- [Sophos X-Ops: exploitation targeting ASP.NET machine keys](https://www.sophos.com/en-us/blog/nemesiis-exploitation-targets-asp-net-machine-keys)
+- [Field Effect: mass exploitation of NemesIIS](https://fieldeffect.com/blog/mass-exploitation-nemesiis-cve-2026-142748)
+- [Microsoft TechCommunity: CVE-2026-105519 upgrade guidance and Azure WAF mitigations](https://techcommunity.microsoft.com/blog/azurenetworksecurityblog/addressing-cve-2026-105519-upgrade-guidance-and-azure-waf-mitigations/4581166)
+- [Sophos IoC list (GitHub)](https://github.com/sophoslabs/IoCs/blob/master/NemesIIS_IOCs_Dec2026.csv)
