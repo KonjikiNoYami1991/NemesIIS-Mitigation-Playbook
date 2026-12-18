@@ -41,7 +41,8 @@ Limits: the pre-validation container does not receive the original container's e
 | Block | Default | Enable when |
 |---|---|---|
 | 1. Vendor Unicode characters, all encodings, NUL, CR/LF in the path | on | always, after staging tests |
-| 2. Cookieless token + dot segments | off | logs show no `/(X(...))/` URLs in legitimate traffic (`apache-log-hunt.sh`, family `cookieless_token`) |
+| 2. Cookieless token + dot segments (V4.1: raw and encoded) | on | always; first check that no legitimate request matches it (docs/20, "V4.1") |
+| 5. Command headers `X-C`, `X-Cmd`, `X-NT`, `X-Marker` (V4.1) | on | always |
 | 3. U+00A0, Windows-1252 `%93`/`%94` | off | logs show no legitimate occurrences |
 | 4. Encoded straight quote followed by whitespace | off | no search form or application path submits quoted phrases, or the block is scoped to specific paths |
 

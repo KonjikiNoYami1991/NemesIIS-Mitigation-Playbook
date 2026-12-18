@@ -105,7 +105,8 @@ Dettagli: [docs/18](docs/18-v4-candidate-lab-tests.md), [docs/20](docs/20-global
 | U+1680, U+2000-200B, U+202F, U+205F, U+3000, U+FF09, U+FF0C, cifre fullwidth | ✅ dalle espressioni WAF di Microsoft |
 | NUL codificato; CR/LF codificati nel percorso | ✅ |
 | Segmenti di soli punti (`/.../`, `..%20`, codificati, backslash): la sonda di precondizione a percorso lungo | ✅ blocco 1b |
-| Token di sessione cookieless + segmenti con punti | ⚙️ opzionale, disattivato |
+| Token di sessione cookieless + segmenti con punti, in chiaro o codificati (forma CVE-2026-105519) | ✅ blocco 2 (V4.1) |
+| Header di comando `X-C`, `X-Cmd`, `X-NT`, `X-Marker` | ✅ blocco 5 (V4.1) |
 | U+00A0, virgolette Windows-1252 `%93`/`%94` | ⚙️ opzionale, disattivato (più falsi positivi) |
 | Virgolette dritte codificate seguite da spazio | ⚙️ opzionale, disattivato (moduli di ricerca) |
 
@@ -117,7 +118,7 @@ Dettagli: [docs/18](docs/18-v4-candidate-lab-tests.md), [docs/20](docs/20-global
 > - Un file su disco, anche con l'hash giusto, **non dimostra che Apache lo abbia caricato**. Controlla `DUMP_INCLUDES`.
 > - Un `403` **non dimostra che abbia bloccato Apache**. Guarda chi ha risposto (header `Server`) e l'error log (`AH01630`).
 > - Il core di Apache può rispondere **prima**: `%00` nel percorso → `404`, `%u2028` nel percorso → `400`.
-> - Intestazioni e corpo della richiesta **non vengono ispezionati**.
+> - Il corpo della richiesta **non viene ispezionato**; le intestazioni solo per i quattro header di comando del blocco 5.
 > - Tutto ciò che arriva a IIS **senza passare dal proxy** **non è protetto**.
 
 ## 📚 Documentazione

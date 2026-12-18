@@ -88,6 +88,44 @@ Lab results (Apache 2.4, `<If>` file and mod_rewrite file, same outcome):
 
 Before enabling it, search the access logs for legitimate dot-only segments (rare, but some download or versioning tools produce them).
 
+## V4.1: block 2 (CVE-2026-105519 shape) and block 5 (command headers)
+
+Both blocks are **on by default** in V4.1, in the `<If>` file and in the mod_rewrite file.
+
+**Block 2** follows the shape of Microsoft's Azure WAF custom rule for CVE-2026-105519 (see [docs/17](17-public-guidance-update.md), section 9): in the path, a separator, `(`, one letter, `(` (a cookieless-session token such as `/(X(`), then later a `..` segment followed by `?`, the end of the path or another separator. Microsoft decodes the URI before matching; Apache matches the raw request line, so separators (`/`, raw backslash, `%2f`, `%5c`), parentheses (`(`, `%28`) and dots (`.`, `%2e`) each accept the raw, `%xx` and `%25xx` forms. The query string is not inspected.
+
+**Block 5** denies requests that carry a non-empty `X-C`, `X-Cmd`, `X-NT` or `X-Marker` header, reported by Field Effect as carrying commands to already-compromised servers. It does not stop the initial exploit, and renamed headers bypass it.
+
+### Lab: Apache 2.4.72, reverse proxy + backend
+
+Two VirtualHosts, one with `ProxyPass`, one with `RewriteRule ^/(.*) http://backend/$1 [P,L]`; one VirtualHost covered only by the global `<If>` include, one with the include also inside it. Harness: `scripts/linux/lab-test-nemesiis-rule.py` (67 cases, V4.1 is the default; `--v40` for the previous file).
+
+| Configuration | Unexpected outcomes |
+|---|---|
+| V4.1 `<If>` file | 0 / 67 |
+| V4.1 mod_rewrite file | 0 / 67 |
+| V4.0 mod_rewrite file with `--v40` | 0 / 67 |
+
+What reached the backend **without** block 2 (V4.0), both with `ProxyPass` and with `RewriteRule [P]`:
+
+| Request path | Received by the backend |
+|---|---|
+| `/(X(1))/admin/..?x=1`, `/%28X%281%29%29/admin/..?x=1`, `/(X(1))/admin/%2e%2e?x=1` | `/(X(1))/?x=1`: Apache merged the dot segment before proxying |
+| `/(S(abc))/x/../y.aspx` | `/(S(abc))/y.aspx` |
+| `/(X(1))%5cadmin%5c..?x=1` | **unchanged**: `%5c` is not a separator for Apache, while IIS treats it as a backslash |
+| `/%2528S%2528a%2529%2529/b/%252e%252e?x=1` | unchanged (IIS rejects double escaping by default: `404.11`) |
+
+With V4.1 none of them reached the backend; benign requests (cookieless token without `..`, plain `../`, `..` in the query string, empty `X-Cmd`, `X-Cmdline`) did.
+
+Not tested: an IIS backend, TLS, HTTP/2.
+
+### In production
+
+- **Before enabling block 2**, count cookieless tokens in the access logs (`apache-log-hunt.sh`, family `cookieless_token`), then count the requests that block 2 would match. Browsers resolve `..` before sending a request, so legitimate traffic should not match: review any request that does.
+- **Test from outside the network**, not from the proxy host: requests sent to `127.0.0.1` bypass firewalls, NAT and IP restrictions. For each public name, a benign request, a block 2 test path (for example `/(X(1))%5Cadmin%5C..?x=1`) and a request with `X-Cmd: test` on a path other than `/`.
+- **Redirects run before access checks.** A VirtualHost or path that only redirects (`Redirect`, `RewriteRule [R]`) answers `301`/`302` before the `<If>` denial; it forwards nothing to IIS.
+- **Check who answers.** A name whose public DNS points to another server (different `Server` header) is not covered by the proxy at all.
+
 ## Deployment sequence
 
 1. Read-only: list loaded includes (`httpd -t -D DUMP_INCLUDES`) and VirtualHosts (`httpd -S`). Note how many times the filter file is already included.

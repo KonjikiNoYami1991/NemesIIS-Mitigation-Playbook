@@ -105,7 +105,8 @@ Details: [docs/18](docs/18-v4-candidate-lab-tests.md), [docs/20](docs/20-global-
 | U+1680, U+2000-200B, U+202F, U+205F, U+3000, U+FF09, U+FF0C, fullwidth digits | ✅ from Microsoft's WAF expressions |
 | Encoded NUL; encoded CR/LF in the path | ✅ |
 | Dot-only path segments (`/.../`, `..%20`, encoded, backslash): the long-path precondition probe | ✅ block 1b |
-| Cookieless-session token + dot segments | ⚙️ optional, off by default |
+| Cookieless-session token + dot segments, raw or encoded (CVE-2026-105519 shape) | ✅ block 2 (V4.1) |
+| Command headers `X-C`, `X-Cmd`, `X-NT`, `X-Marker` | ✅ block 5 (V4.1) |
 | U+00A0, Windows-1252 `%93`/`%94` | ⚙️ optional, off (higher false-positive risk) |
 | Encoded straight quote followed by whitespace | ⚙️ optional, off (search forms) |
 
@@ -117,7 +118,7 @@ Details: [docs/18](docs/18-v4-candidate-lab-tests.md), [docs/20](docs/20-global-
 > - A file on disk, even with the right hash, **does not prove Apache loaded it**. Check `DUMP_INCLUDES`.
 > - A `403` **does not prove Apache blocked it**. Check who answered (`Server` header) and the error log (`AH01630`).
 > - Apache core may answer **first**: `%00` in the path → `404`, `%u2028` in the path → `400`.
-> - Headers and request bodies are **not inspected**.
+> - Request bodies are **not inspected**; headers only for the four command headers of block 5.
 > - Anything that reaches IIS **without the proxy** is **not protected**.
 
 ## 📚 Documentation

@@ -41,7 +41,7 @@ Typical gaps of a filter that matches only single percent-encoding of a few char
 | Mixed encoding (`%25e2%80%a8`) | **missed** | covered (Apache 2.4 lab, see docs/18) |
 | Raw UTF-8 bytes in the request line | **missed** | covered: Apache 2.4 accepted and proxied them in the lab |
 | U+1680, U+2000-200B, U+202F, U+205F, U+3000, U+FF09, U+FF0C, fullwidth digits | **missed** | covered (from Microsoft's expressions) |
-| Structural cookieless-session patterns | missed | optional block, off by default (see section 4) |
+| Structural cookieless-session patterns | missed | block 2: on by default since V4.1, raw and encoded forms (see section 9 and docs/20) |
 | Request headers / body | not inspected | not inspected; Microsoft's rules also target the URI only |
 
 A single-character ban is **broader** than Microsoft's structural expressions (more false-positive risk, e.g. typographic quotes pasted into a search box) and at the same time **narrower** in character coverage. Saying that the filter is "derived from Microsoft guidance" is accurate only in this limited sense.
@@ -96,7 +96,7 @@ Sources re-read on 2026-12-18. None shows a dated change after 2026-12-17; the i
 |---|---|---|
 | Full reboot required | The December 8 .NET Framework update needs a full server restart; restarting IIS or recycling application pools is not enough. Sophos observed a server still compiling exploit code after two restarts because one package was missing: verify every installed build, not only the cumulative update. | Tenable, Sophos, Field Effect |
 | CVE-2026-145705 ("IIS2Bleed") | HTTP.sys out-of-bounds read, Important (CVSS 7.5), patched December 8. **Not fixed by the .NET update** and **not mitigated by a URI filter on the proxy**; no exploitation reported by Microsoft as of December 9. | Tenable, Qualys |
-| CVE-2026-105519 | Microsoft's dedicated post (updated December 17) describes an IIS access-restriction bypass, fixed by the December 10 out-of-band update. Its WAF custom rule inspects the decoded, lowercased URI path for a cookieless token (`/(x(`) followed later by a `..` segment right before `?`. This is the same shape as the optional `cookieless + dot segments` block of the V4 candidate, still **off by default** here. Windows Server 2012/2012 R2 are not mentioned. | Microsoft TechCommunity (CVE-2026-105519 post) |
+| CVE-2026-105519 | Microsoft's dedicated post (updated December 17) describes an IIS access-restriction bypass, fixed by the December 10 out-of-band update. Its WAF custom rule inspects the decoded, lowercased URI path for a cookieless token (`/(x(`) followed later by a `..` segment right before `?`. V4.1 implements this shape as block 2, **on by default**, in raw and encoded forms (lab results in [docs/20](20-global-coverage-if.md)). Windows Server 2012/2012 R2 are not mentioned. | Microsoft TechCommunity (CVE-2026-105519 post) |
 | Azure built-in rules | Azure Front Door DRS 2.0-2.2 now has managed rules 99001022 (NemesIIS) and 99001023 (CVE-2026-105519), **disabled by default**: they must be enabled explicitly. Relevant only to Azure WAF users. | Microsoft TechCommunity (both posts) |
 | Exploitation status | CISA KEV lists known ransomware use; Huntress counted 3,722 affected servers as of December 15; Field Effect (Update 12, December 16) confirms the self-propagating worm described by Microsoft. | Tenable, Field Effect |
 
@@ -104,7 +104,7 @@ Sources re-read on 2026-12-18. None shows a dated change after 2026-12-17; the i
 
 Verify against the current sources before use:
 
-- request headers `X-C`, `X-Cmd`, `X-NT`, `X-Marker` (**IIS and the default Apache formats do not log request headers**: absence in logs proves nothing);
+- request headers `X-C`, `X-Cmd`, `X-NT`, `X-Marker` (**IIS and the default Apache formats do not log request headers**: absence in logs proves nothing); V4.1 block 5 denies them at the proxy;
 - user agent `nemesiis-go` (needs a log format that records the User-Agent);
 - command-output files `kh_of` / `kh_ef` and marker `KH-END`; `NEMESIIS` marker strings in temp-folder output (Sophos);
 - `finalnimagent.exe` saved as `iis2.exe`, `conhost.exe` dropped through Base64 `certutil` (Sophos); Sophos publishes a machine-readable IoC list on GitHub.

@@ -13,7 +13,8 @@ and never as broad fuzzing against production.
 Usage:
   python3 -I lab-test-nemesiis-rule.py [--host 127.0.0.1] [--port 8080] [--authorized]
                                        [--tls [--insecure]] [--host-header vhost.example.com]
-                                       [--expect-block-cookieless] [--expect-block-optional]
+                                       [--v40] [--expect-block-optional] [--expect-block-structural]
+  --v40: the tested file is V4.0 (no block 2 / block 5 of V4.1): their cases are expected to pass.
 Exit code: 0 if every case matched its expectation, 1 otherwise.
 """
 import argparse
@@ -66,10 +67,37 @@ BASE_CASES = [
     ("benign-percent-0-digit", b"/q?t=%30%31", "pass"),
 ]
 
+# V4.1 block 2: cookieless token followed by a dot-dot segment (CVE-2026-105519 shape).
 COOKIELESS_CASES = [
-    ("benign-cookieless-token", b"/(S(abcdefghijklmnopqrstuvwx))/default.aspx", "pass"),
     ("cookieless-dotdot", b"/(S(abc))/x/..?a=b", "block"),
     ("cookieless-x-dotdot", b"/(X(1))/a/.../b.aspx", "block"),
+    ("cookieless-lower-token", b"/(s(abc))/x/..?a=b", "block"),
+    ("cookieless-dotdot-slash", b"/(S(abc))/x/../y.aspx", "block"),
+    ("cookieless-enc-parens", b"/%28X%281%29%29/admin/..?x=1", "block"),
+    ("cookieless-enc-dots", b"/(X(1))/admin/%2e%2e?x=1", "block"),
+    ("cookieless-raw-backslash", b"/(X(1))\\admin\\..?x=1", "block"),
+    ("cookieless-5c-separators", b"/(X(1))%5cadmin%5c..?x=1", "block"),
+    ("cookieless-double-encoded", b"/%2528S%2528a%2529%2529/b/%252e%252e?x=1", "block"),
+]
+
+COOKIELESS_PASS_CASES = [
+    ("benign-cookieless-token", b"/(S(abcdefghijklmnopqrstuvwx))/default.aspx", "pass"),
+    ("benign-plain-dotdot", b"/docs/../x", "pass"),
+    ("benign-parens-dotdot", b"/app/(1)/../x", "pass"),
+    ("benign-cookieless-dotdot-query", b"/(X(1))/a.aspx?u=/../", "pass"),
+]
+
+# V4.1 block 5: command headers reported after compromise. (identifier, extra headers, expected)
+HEADER_CASES = [
+    ("header-x-c", b"X-C: test\r\n", "block"),
+    ("header-x-cmd-lowercase", b"x-cmd: test\r\n", "block"),
+    ("header-x-nt", b"X-NT: 1\r\n", "block"),
+    ("header-x-marker", b"X-Marker: test\r\n", "block"),
+]
+
+HEADER_PASS_CASES = [
+    ("benign-header-x-cmd-empty", b"X-Cmd: \r\n", "pass"),
+    ("benign-similar-headers", b"X-Cmdline: a\r\nX-Correlation-Id: 1\r\n", "pass"),
 ]
 
 OPTIONAL_CASES = [
@@ -92,10 +120,10 @@ ALWAYS_PASS_CASES = [
 
 
 def send(host: str, port: int, target: bytes, host_header: str, use_tls: bool,
-         insecure: bool, timeout: float = 5.0):
+         insecure: bool, extra_headers: bytes = b"", timeout: float = 5.0):
     """Return (status, server_header)."""
     request = b"GET " + target + b" HTTP/1.1\r\nHost: " + host_header.encode("ascii") + \
-        b"\r\nUser-Agent: nemesiis-lab-test\r\nConnection: close\r\n\r\n"
+        b"\r\nUser-Agent: nemesiis-lab-test\r\n" + extra_headers + b"Connection: close\r\n\r\n"
     raw = socket.create_connection((host, port), timeout=timeout)
     if use_tls:
         ctx = ssl.create_default_context()
@@ -126,8 +154,8 @@ def main() -> int:
     ap.add_argument("--insecure", action="store_true", help="with --tls: do not verify the certificate")
     ap.add_argument("--authorized", action="store_true",
                     help="required for any target that is not a loopback address")
-    ap.add_argument("--expect-block-cookieless", action="store_true",
-                    help="optional Block 2 is enabled in the tested configuration")
+    ap.add_argument("--v40", action="store_true",
+                    help="the tested file is V4.0: block 2 and block 5 cases are expected to pass")
     ap.add_argument("--expect-block-optional", action="store_true",
                     help="optional Block 3 is enabled in the tested configuration")
     ap.add_argument("--expect-block-structural", action="store_true",
@@ -142,20 +170,24 @@ def main() -> int:
         print("Refusing non-loopback target without --authorized.", file=sys.stderr)
         return 2
 
-    cases = list(BASE_CASES)
-    cases += [(i, t, e if args.expect_block_cookieless else "pass") if i != "benign-cookieless-token" else (i, t, e)
-              for i, t, e in COOKIELESS_CASES]
-    cases += [(i, t, e if args.expect_block_optional else "pass") for i, t, e in OPTIONAL_CASES]
-    cases += [(i, t, e if args.expect_block_structural else "pass") for i, t, e in STRUCTURAL_CASES]
-    cases += ALWAYS_PASS_CASES
+    # (identifier, target, expected, extra headers)
+    cases = [(i, t, e, b"") for i, t, e in BASE_CASES]
+    # In V4.0 "cookieless-x-dotdot" is still blocked by block 1b ("..." segment).
+    cases += [(i, t, "pass" if args.v40 and i != "cookieless-x-dotdot" else e, b"") for i, t, e in COOKIELESS_CASES]
+    cases += [(i, t, e, b"") for i, t, e in COOKIELESS_PASS_CASES]
+    cases += [(i, b"/", "pass" if args.v40 else e, h) for i, h, e in HEADER_CASES]
+    cases += [(i, b"/", e, h) for i, h, e in HEADER_PASS_CASES]
+    cases += [(i, t, e if args.expect_block_optional else "pass", b"") for i, t, e in OPTIONAL_CASES]
+    cases += [(i, t, e if args.expect_block_structural else "pass", b"") for i, t, e in STRUCTURAL_CASES]
+    cases += [(i, t, e, b"") for i, t, e in ALWAYS_PASS_CASES]
 
     host_header = args.host_header or args.host
     print(f"# start {datetime.now(timezone.utc).isoformat()} target={args.host}:{args.port} "
           f"host={host_header} tls={args.tls}")
     failures = 0
-    for ident, target, expected in cases:
+    for ident, target, expected, extra in cases:
         try:
-            status, server = send(args.host, args.port, target, host_header, args.tls, args.insecure)
+            status, server = send(args.host, args.port, target, host_header, args.tls, args.insecure, extra)
         except OSError as exc:
             status, server = f"error:{exc.__class__.__name__}", "-"
         # 403: rule match. 400: Apache core rejected the request line before mod_rewrite
