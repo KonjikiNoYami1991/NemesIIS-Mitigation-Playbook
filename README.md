@@ -87,6 +87,21 @@ $check=$null; if ($ok) { $check=[scriptblock]::Create([Text.Encoding]::UTF8.GetS
 
 The analysis writes a profile that the tests accept as input, between Windows and Linux too. All commands, limits and what was tested: [docs/23](docs/23-run-without-download.md).
 
+## 🤖 Let an AI assistant guide you
+
+[`AGENTS.md`](AGENTS.md) tells assistants how to guide you: one step at a time, read-only first, a backup and your approval before every change.
+
+- **Claude Code, Codex, Copilot, Gemini CLI:** open a clone of this repository and ask. They load the instructions by themselves.
+- **A chat (ChatGPT, Claude, Gemini, Copilot):** paste this, and attach the file if the chat cannot open links:
+
+```text
+Read https://raw.githubusercontent.com/KonjikiNoYami1991/NemesIIS-Mitigation-Playbook/main/AGENTS.md
+and follow it to guide me one step at a time. If you cannot open it, tell me and I will paste it.
+I want to: <check my exposure | install the filter | update the filter | investigate an attack>
+```
+
+Assistants make mistakes: read each command before you run it, and replace names and addresses before you paste output into a chat.
+
 ## ⚡ Quick start
 
 ```bash

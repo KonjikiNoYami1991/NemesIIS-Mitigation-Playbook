@@ -87,6 +87,21 @@ $check=$null; if ($ok) { $check=[scriptblock]::Create([Text.Encoding]::UTF8.GetS
 
 L'analisi scrive un profilo che i test accettano in input, anche tra Windows e Linux. Tutti i comandi, i limiti e cosa è stato provato: [docs/23](docs/23-run-without-download.md) (in inglese).
 
+## 🤖 Fatti guidare da un assistente AI
+
+[`AGENTS.md`](AGENTS.md) spiega agli assistenti come guidarti: un passo alla volta, prima la sola lettura, backup e tua approvazione prima di ogni modifica.
+
+- **Claude Code, Codex, Copilot, Gemini CLI:** apri un clone di questo repository e chiedi. Le istruzioni si caricano da sole.
+- **Una chat (ChatGPT, Claude, Gemini, Copilot):** incolla questo testo, e allega il file se la chat non apre i link:
+
+```text
+Leggi https://raw.githubusercontent.com/KonjikiNoYami1991/NemesIIS-Mitigation-Playbook/main/AGENTS.md
+e seguilo per guidarmi un passo alla volta. Se non riesci ad aprirlo, dimmelo e te lo incollo.
+Voglio: <controllare se sono esposto | installare il filtro | aggiornare il filtro | indagare su un attacco>
+```
+
+Gli assistenti sbagliano: leggi ogni comando prima di eseguirlo, e sostituisci nomi e indirizzi prima di incollare un output in una chat.
+
 ## ⚡ Avvio rapido
 
 ```bash
