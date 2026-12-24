@@ -147,34 +147,45 @@ Over **HTTP/2** and with **POST** requests, one probe per block (1, 1b, 2, 2b; 5
 
 Not tested: an IIS backend.
 
-## V4.3: block 1c, from 0patch's analysis of Microsoft's fix
+## V4.3.1: block 1c, from 0patch's analysis of Microsoft's fix
 
 The micropatch itself cannot run on the proxy: it changes `nativerd.dll` inside IIS and needs the 0patch agent on Windows. Its article also describes what Microsoft's fix now refuses. Compared with V4.2:
 
 | Shape refused by Microsoft's fix | On the proxy |
 |---|---|
 | U+201C, U+201D, U+2028, U+2029, U+FF02, U+0085 | already denied everywhere in the request line (block 1) |
-| Control character in the path | **new, block 1c.** V4.2 denied only NUL, CR and LF |
-| Segment ending with U+00A0 | **new, block 1c**, also mixed with dots and spaces. V4.2 let `/a/..%C2%A0/b.aspx` through, unless optional block 3 was on |
+| Control character in the path | **new, block 1c**: `%01`-`%1f`, `%7f`. V4.2 denied only NUL, CR and LF. U+0080-U+009F are not denied (see below), except U+0085 (block 1) |
+| Segment ending with U+00A0 | **new, block 1c**, only for segments made of dots, spaces and U+00A0. V4.2 let `/a/..%C2%A0/b.aspx` through, unless optional block 3 was on. After a name it is not denied (see below) |
 | Segment ending with a dot or a space | dot-only segments: block 1b. Others: counted by the log hunt (`dot_space_end`), not denied: links copied with a final full stop are common |
 | 8.3 short name (`progra~1`) | counted by the log hunt (`short_name`), not denied: real files can have such names |
 | Empty segment (`//`) | not denied: common in legitimate links |
 | URL escaping in error pages (`ErrorFormatter`) | not visible to a proxy |
 
-Block 1c is a **precaution**: no public report read so far says that attacks use them, and Http.sys refuses encoded control characters by default (`AllowRestrictedChars` = 0, [Microsoft](https://learn.microsoft.com/en-US/troubleshoot/developer/webapps/iis/iisadmin-service-inetinfo/httpsys-registry-windows)). Before deploying, check `control_in_path` and `nbsp_segment_end` with `apache-log-hunt.sh`.
+Block 1c is a **precaution**: no public report read so far says that attacks use them, and Http.sys refuses encoded control characters by default (`AllowRestrictedChars` = 0, [Microsoft](https://learn.microsoft.com/en-US/troubleshoot/developer/webapps/iis/iisadmin-service-inetinfo/httpsys-registry-windows)). Before deploying, check `control_in_path` and `dot_nbsp_segment` with `apache-log-hunt.sh`.
 
-### Lab: Apache 2.4.58 and 2.4.72, reverse proxy + backend, 115 cases
+**V4.3 had false positives; V4.3.1 corrects them.** V4.3 also denied these legitimate paths:
+
+| Example | Why it exists |
+|---|---|
+| `/Report%C3%A2%C2%80%C2%93final.pdf` | a UTF-8 name converted twice: the en dash became three characters, two of them in U+0080-U+009F. Common in file shares |
+| `/citt%C3%83%C2%A0/map.pdf` | same, for an accented letter: the segment ends with U+00A0 |
+| `/Notes%C2%A0/a.pdf` | a no-break space pasted at the end of a folder name |
+| `/5%2510%2515.pdf` | the file `5%10%15.pdf`: a literal `%` followed by two digits |
+
+If you deployed V4.3, replace it. Two limits remain: **block 3** denies every U+00A0, so the second and third example too; **block 1** has always denied U+0085, so a name with "Å" converted twice (`%C3%83%C2%85`) gets `403`. U+0085 is one of the characters named in the vulnerability, so it stays: rename the file. `utf8_twice` in `apache-log-hunt.sh` counts such names.
+
+### Lab: Apache 2.4.58 and 2.4.72, reverse proxy + backend, 120 cases
 
 | Configuration | Unexpected outcomes |
 |---|---|
-| `<If>` file: `ProxyPass`, `ProxyPass nocanon`, `RewriteRule [P]` | 0 / 115 each |
-| `mod_rewrite` file: `ProxyPass nocanon`, `RewriteRule [P]` | 0 / 115 each |
-| both files, blocks 3 and 4 enabled | 0 / 115 each |
-| both files over TLS | 0 / 115 each |
-| V4.2 files with `--v42` (2.4.58), V4.1 files with `--v41` (2.4.72) | 0 / 115 each: the 15 new cases pass through, as expected |
-| no filter (control) | 69 / 115 |
+| `<If>` file: `ProxyPass`, `ProxyPass nocanon`, `RewriteRule [P]` | 0 / 120 each |
+| `mod_rewrite` file: `ProxyPass nocanon`, `RewriteRule [P]` | 0 / 120 each |
+| both files, blocks 3 and 4 enabled | 0 / 120 each |
+| both files over TLS | 0 / 120 each |
+| V4.2 files with `--v42` (2.4.58), V4.1 files with `--v41` (2.4.72) | 0 / 120 each: the 11 new cases pass through, as expected |
+| no filter (control) | 65 / 120 |
 
-One control-character probe also got `403` over HTTP/2 and with POST. Not tested: an IIS backend, and whether IIS would accept these shapes.
+One probe per shape of block 1c also got `403` over HTTP/2 and with POST. Not tested: an IIS backend, and whether IIS would accept these shapes.
 
 ## Optional blocks 3 and 4 in `<If>` form
 

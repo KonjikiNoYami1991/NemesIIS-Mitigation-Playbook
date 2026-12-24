@@ -27,8 +27,9 @@ my @p = (
   ["dot_only_segment",  "blocked by block 1b", qr{"\S+\s+[^?\s"]*(/|\\\\|%(25)?(2f|5c))(\.|%(25)?(2e|20)){3,}(/|\\\\|%(25)?(2f|5c)|\?|\s)}i],
   ["cookieless_dotdot", "blocked by block 2",  qr{/\([A-Z]\([^)\s]*\)\)[^\s?]*(/|\\\\|%(25)?5c)(\.|%(25)?2e){2,}(/|\\\\|%(25)?5c|\?|\s|")}i],
   ["dotdot_query",      "blocked by block 2b", qr{"\S+\s+[^?\s"]*(/|\\\\|%(25)?(2f|5c))(\.|%(25)?2e){2}\?}i],
-  ["control_in_path",   "blocked by block 1c", qr{"\S+\s+[^?\s"]*(%(25)?(0[1-9a-f]|1[0-9a-f]|7f|c2%(25)?[89][0-9a-f]|u00(0[1-9a-f]|1[0-9a-f]|7f|[89][0-9a-f]))|\\x(7f|c2\\x[89][0-9a-f]))}i],
-  ["nbsp_segment_end",  "blocked by block 1c", qr{"\S+\s+[^?\s"]*(%(25)?(c2%(25)?a0|u00a0)|\\xc2\\xa0)(\.|%(25)?(2e|20|c2%(25)?a0|u00a0)|\\xc2\\xa0)*(/|\\\\|%(25)?(2f|5c)|\?|\s)}i],
+  ["control_in_path",   "blocked by block 1c", qr{"\S+\s+[^?\s"]*(%(0[1-9a-f]|1[0-9a-f]|7f)|\\x7f)}i],
+  ["dot_nbsp_segment",  "blocked by block 1c", qr{"\S+\s+[^?\s"]*(/|\\\\|%(25)?(2f|5c))(\.|%(25)?(2e|20))*(%(25)?(c2%(25)?a0|u00a0)|\\xc2\\xa0)(\.|%(25)?(2e|20|c2%(25)?a0|u00a0)|\\xc2\\xa0)*(/|\\\\|%(25)?(2f|5c)|\?|\s)}i],
+  ["utf8_twice",        "can be legitimate",   qr{"\S+\s+[^?\s"]*(%c3%[89ab][0-9a-f]|\\xc3\\x[89ab][0-9a-f])(%c2%[89ab][0-9a-f]|\\xc2\\x[89ab][0-9a-f])}i],
   # Suspicious for the Microsoft fix (0patch), but normal sites use them too: counted, never blocked.
   ["short_name",        "can be legitimate",   qr{"\S+\s+[^?\s"]*/[^/?\s"~]{1,6}(~|%7e)[0-9](\.[^/?\s".]{0,3})?(/|\?|\s)}i],
   ["dot_space_end",     "can be legitimate",   qr{"\S+\s+[^?\s"]*[^/?\s".](\.|%20|%2e)(/|\?|\s)}i],

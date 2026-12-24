@@ -44,7 +44,7 @@ Limits: the pre-validation container does not receive the original container's e
 |---|---|---|
 | 1. Vendor Unicode characters, all encodings, NUL, CR/LF in the path | on | always, after staging tests |
 | 2. Cookieless token + dot segments (V4.1: raw and encoded) | on | always; first check that no legitimate request matches it (docs/20, "V4.1") |
-| 1c. Control characters in the path, segments ending with U+00A0 (V4.3) | on | always; first check `control_in_path` and `nbsp_segment_end` in the log hunt (docs/20, "V4.3") |
+| 1c. Control characters in the path, dot-only segments with U+00A0 (V4.3.1) | on | always; first check `control_in_path` and `dot_nbsp_segment` in the log hunt (docs/20, "V4.3.1") |
 | 2b. Path ending in `..` right before `?`, without a token (V4.2) | on | always; first check `dotdot_query` in the log hunt (docs/20, "V4.2") |
 | 5. Command headers `X-C`, `X-Cmd`, `X-NT`, `X-Marker`, and since V4.2 `X-Op`, `X-Exe`, `X-Args`, `X-Whoami`, `X-NemesIIS` | on | always; first check that no application uses these names |
 | 3. U+00A0, Windows-1252 `%93`/`%94` | off | logs show no legitimate occurrences |

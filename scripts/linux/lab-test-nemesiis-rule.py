@@ -95,25 +95,21 @@ COOKIELESS_PASS_CASES = [
     ("benign-cookieless-dotdot-query", b"/(X(1))/a.aspx?u=/../", "pass"),
 ]
 
-# V4.3 block 1c: control characters in the path, segments ending with U+00A0.
+# V4.3.1 block 1c: control characters in the path, dot-only segments padded with U+00A0.
 PATH_CONTROL_CASES = [
     ("control-01", b"/a%01b.aspx", "block"),
     ("control-tab", b"/a%09b.aspx", "block"),
-    ("control-1f-double", b"/a%251fb.aspx", "block"),
-    ("control-7f", b"/a%7Fb.aspx", "block"),
-    ("control-u0080", b"/a%C2%80b.aspx", "block"),
-    ("control-u009f-raw", b"/a\xc2\x9fb.aspx", "block"),
-    ("control-percent-u-double", b"/a%25u0001b.aspx", "block"),
+    ("control-1f", b"/a%1Fb.aspx", "block"),
+    ("control-7f", b"/a%7fb.aspx", "block"),
     ("dotdot-tab", b"/a/..%09/b.aspx", "block"),
 ]
 PATH_NBSP_CASES = [
     ("nbsp-dotdot", b"/a/..%C2%A0/b.aspx", "block"),
     ("nbsp-dotdot-5c", b"/a%5C..%C2%A0%5Cb.aspx", "block"),
-    ("nbsp-end", b"/b.aspx%C2%A0", "block"),
-    ("nbsp-end-query", b"/b.aspx%c2%a0?x=1", "block"),
-    ("nbsp-double", b"/a/..%25C2%25A0/b.aspx", "block"),
-    ("nbsp-raw", b"/a/..\xc2\xa0/b.aspx", "block"),
-    ("nbsp-then-dot-space", b"/a%C2%A0.%20/b.aspx", "block"),
+    ("nbsp-dotdot-end-query", b"/a/..%c2%a0?x=1", "block"),
+    ("nbsp-dotdot-double", b"/a/%252e%252e%25C2%25A0/b.aspx", "block"),
+    ("nbsp-dotdot-raw", b"/a/..\xc2\xa0/b.aspx", "block"),
+    ("nbsp-dot-space", b"/a/.%C2%A0.%20/b.aspx", "block"),
 ]
 PATH_PASS_CASES = [
     ("benign-tab-in-query", b"/q?t=a%09b", "pass"),
@@ -122,6 +118,19 @@ PATH_PASS_CASES = [
     ("benign-accent-path", b"/citt%C3%A0/", "pass"),
     ("benign-space-end", b"/a%20/b.pdf", "pass"),
     ("benign-tilde-user", b"/~user1/", "pass"),
+    ("benign-percent-digits", b"/5%2510%2515.pdf", "pass"),
+    # UTF-8 names converted twice: an en dash, an ellipsis and an accented letter.
+    ("benign-twice-en-dash", b"/Report%C3%A2%C2%80%C2%93final.pdf", "pass"),
+    ("benign-twice-en-dash-raw", b"/Report\xc3\xa2\xc2\x80\xc2\x93final.pdf", "pass"),
+    ("benign-twice-ellipsis", b"/Notes%C3%A2%C2%80%C2%A6.txt", "pass"),
+    ("benign-twice-accent", b"/caff%C3%83%C2%A8/menu.pdf", "pass"),
+]
+# Legitimate too, but optional block 3 denies every U+00A0.
+PATH_NBSP_NAME_CASES = [
+    ("u00a0-twice-accent-end", b"/citt%C3%83%C2%A0/map.pdf", "block"),
+    ("u00a0-twice-accent-last", b"/citt%C3%83%C2%A0", "block"),
+    ("u00a0-name-end", b"/Notes%C2%A0/a.pdf", "block"),
+    ("u00a0-name-end-raw", b"/Notes\xc2\xa0/a.pdf", "block"),
 ]
 
 # V4.1 block 5: command headers reported after compromise. (identifier, extra headers, expected)
@@ -324,7 +333,7 @@ def run_target(args, host: str, port: int, host_header: str, tls: bool) -> int:
     # (section title, [(identifier, target, expected, extra headers)])
     sections = [
         ("Blocks 1 and 1b: characters, encodings, dot-only segments", url(BASE_CASES)),
-        ("Block 1c: control characters and final U+00A0 in the path",
+        ("Block 1c: control characters, dots + U+00A0 in the path",
          url(PATH_CONTROL_CASES, old42) + url(PATH_NBSP_CASES, nbsp_old) + url(PATH_PASS_CASES)),
         # In V4.0 "cookieless-x-dotdot" is still blocked by block 1b ("..." segment).
         ("Block 2: cookieless token + '..'",
@@ -332,7 +341,7 @@ def run_target(args, host: str, port: int, host_header: str, tls: bool) -> int:
         ("Block 2b: '..' right before '?'", url(DOTDOT_QUERY_CASES, old41) + url(DOTDOT_QUERY_PASS_CASES)),
         ("Block 5: command headers",
          hdr(HEADER_CASES, args.v40) + hdr(HEADER_V42_CASES, old41) + hdr(HEADER_PASS_CASES)),
-        ("Block 3 (optional)", url(OPTIONAL_CASES, not args.expect_block_optional)),
+        ("Block 3 (optional)", url(OPTIONAL_CASES + PATH_NBSP_NAME_CASES, not args.expect_block_optional)),
         ("Block 4 (optional)", url(STRUCTURAL_CASES, not args.expect_block_structural)),
         ("Legitimate requests that look similar", url(ALWAYS_PASS_CASES)),
     ]

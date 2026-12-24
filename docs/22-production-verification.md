@@ -1,6 +1,6 @@
 # Verifying a deployed proxy and enabling the optional blocks
 
-> **Read-only** except where marked. This document follows a deployment of the V4.1 to V4.3 `<If>` rules ([docs/20](20-global-coverage-if.md)) and answers three questions: *are the rules running as published?*, *is every public name protected?*, *can the optional blocks 3 and 4 be enabled safely?*
+> **Read-only** except where marked. This document follows a deployment of the V4.1 to V4.3.1 `<If>` rules ([docs/20](20-global-coverage-if.md)) and answers three questions: *are the rules running as published?*, *is every public name protected?*, *can the optional blocks 3 and 4 be enabled safely?*
 >
 > The three scripts below print client addresses, host names, paths and query strings from your environment. Read their output locally; never paste it into tickets, chats or repositories ([docs/14](14-privacy-review.md)).
 
