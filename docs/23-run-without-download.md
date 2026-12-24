@@ -8,7 +8,7 @@ Paste one block in a terminal. It loads the script in memory, checks its SHA-256
 
 ```bash
 U=https://raw.githubusercontent.com/KonjikiNoYami1991/NemesIIS-Mitigation-Playbook/main/scripts/linux/nemesiis-check.sh
-S=35c1a21c4a24a3a43a641a779737a4716ae548c2b26c9378b8176dc7bcbfab90
+S=c7b17914336648516b945c6a9fa7e983a04fcd979862c10101d5ab02e6012fc7
 nemesiis() {
   local s; s=$(curl -fsSL "$U") || return 2
   if [ "$(printf '%s\n' "$s" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -d' ' -f1)" = "$S" ]; then
@@ -22,7 +22,7 @@ nemesiis() {
 | on the proxy | `nemesiis analyze --profile-out /tmp/proxy.json` | finds Apache on the host or in Docker, then checks version, rule version, names served and logs |
 | from outside | `nemesiis external www.example.com shop.example.com` | quick test, one line per host |
 | from outside | `nemesiis external --authorized --profile proxy.json` | same, on every name of the profile |
-| from outside | `nemesiis full --authorized --profile proxy.json` | all 92 cases on every name (needs `python3`) |
+| from outside | `nemesiis full --authorized --profile proxy.json` | all 115 cases on every name (needs `python3`) |
 | on the proxy | `nemesiis verify --rules FILE --httpd apache2ctl` | deployed rules against the published ones ([docs/22](22-production-verification.md)) |
 | on the proxy | `nemesiis hunt --summary /var/log/apache2/*access*` | attempts in the access logs; `-` reads standard input |
 | on the proxy | `nemesiis all --authorized` | analysis, then both tests on the names found |
@@ -33,7 +33,7 @@ Use `sudo -s` first if logs or Docker need root: `sudo nemesiis` does not work, 
 
 ```powershell
 $u='https://raw.githubusercontent.com/KonjikiNoYami1991/NemesIIS-Mitigation-Playbook/main/scripts/windows/NemesIIS-Check.ps1'
-$h='bbcc4fa043bb925e1227b11cddf84f0fb4ba8db8ba09d72f865e35b2e9823ad8'
+$h='e6db829196844b0b061de537b1f3749308403253382d754d203d211632146119'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
 $b=(New-Object Net.WebClient).DownloadData($u)
 $ok=(([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b)) -replace '-') -eq $h)
@@ -72,7 +72,7 @@ The analysis scripts write a small JSON file, and **every** test script accepts 
 {
   "schema": "nemesiis-profile/1",
   "source": "apache",
-  "filter": {"version": "4.2", "optional": [3]},
+  "filter": {"version": "4.3", "optional": [3]},
   "targets": [{"url": "https://www.example.com/"}]
 }
 ```

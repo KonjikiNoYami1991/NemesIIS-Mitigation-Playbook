@@ -12,7 +12,7 @@
 #
 # -Since           start of the period to search (default 2026-12-01)
 # -Optional 3,4    the proxy also enables optional blocks 3 and/or 4: count them in the verdict
-# -FilterVersion   4.1 when the deployed rules are older than V4.2
+# -FilterVersion   4.1 or 4.2 when the deployed rules are older than V4.3
 # -SkipCertificateCheck   lab only
 # -ReportOut       also save the text shown on screen
 # -MaxLogMB        IIS log volume to read, newest first (default 1024)
@@ -135,14 +135,15 @@ function Invoke-ExternalTest($Targets, [int[]]$On, [string]$Version) {
   $w = [Math]::Min(48, [Math]::Max(20, ($Targets | ForEach-Object { $_.Url.Length } | Measure-Object -Maximum).Maximum))
   Say "NemesIIS external test  $((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'))  targets: $(@($Targets).Count)" 'White'
   Say
-  $row = "{0,-$w} | {1,4} | {2,4} {3,4} {4,4} {5,4} {6,4} | {7,4} {8,4} | {9,4} {10,4} | {11}"
-  Say ($row -f '', '', 'must', 'be', '403', '', '', 'opt.', '', 'must', 'pass', '') 'White'
-  Say ($row -f 'TARGET', 'PAGE', 'B1', 'B1b', 'B2', 'B2b', 'HDR', 'B3', 'B4', 'QUOT', 'DASH', 'VERDICT') 'White'
-  Say ('-' * ($w + 78))
-  $kinds = @('info', 'block', 'block', 'block', 'block', 'block', 'info', 'info', 'pass', 'pass')
-  if ($Version -in '4', '4.0', '4.1') { $kinds[4] = 'info' }
-  if ($On -contains 3) { $kinds[6] = 'block' }
-  if ($On -contains 4) { $kinds[7] = 'block' }
+  $row = "{0,-$w} | {1,4} | {2,4} {3,4} {4,4} {5,4} {6,4} {7,4} | {8,4} {9,4} | {10,4} {11,4} | {12}"
+  Say ($row -f '', '', 'must', 'be', '403', '', '', '', 'opt.', '', 'must', 'pass', '') 'White'
+  Say ($row -f 'TARGET', 'PAGE', 'B1', 'B1b', 'B1c', 'B2', 'B2b', 'HDR', 'B3', 'B4', 'QUOT', 'DASH', 'VERDICT') 'White'
+  Say ('-' * ($w + 83))
+  $kinds = @('info', 'block', 'block', 'block', 'block', 'block', 'block', 'info', 'info', 'pass', 'pass')
+  if ($Version -in '4', '4.0', '4.1') { $kinds[5] = 'info' }
+  if ($Version -in '4', '4.0', '4.1', '4.2') { $kinds[3] = 'info' }
+  if ($On -contains 3) { $kinds[7] = 'block' }
+  if ($On -contains 4) { $kinds[8] = 'block' }
   $sum = @{ good = 0; bad = 0; unclear = 0 }; $tips = New-Object System.Collections.ArrayList
   foreach ($t in $Targets) {
     $p = $t.Path; $script:lastError = ''
@@ -151,6 +152,7 @@ function Invoke-ExternalTest($Targets, [int[]]$On, [string]$Version) {
     else {
       $s += Send-Probe $t "${p}nemesiis-test%E2%80%A8x"
       $s += Send-Probe $t "${p}x/.../nemesiis-test"
+      $s += Send-Probe $t "${p}nemesiis-test%01x"
       $s += Send-Probe $t '/(X(1))%5Cadmin%5C..?x=1'
       $s += Send-Probe $t "${p}nemesiis-test%5C..?x=1"
       $s += Send-Probe $t $p 'X-Cmd: test'
@@ -158,20 +160,20 @@ function Invoke-ExternalTest($Targets, [int[]]$On, [string]$Version) {
       $s += Send-Probe $t "${p}?q=%22%20x"
       $s += Send-Probe $t "${p}?q=%22via%22"
       $s += Send-Probe $t "${p}?q=a%E2%80%93b"
-      $missed = @(0..9 | Where-Object { $kinds[$_] -eq 'block' -and $s[$_] -ne '403' })
+      $missed = @(0..10 | Where-Object { $kinds[$_] -eq 'block' -and $s[$_] -ne '403' })
       if ($s[0] -eq '403') { $verdict = 'UNCLEAR'; $color = 'Cyan'; $sum.unclear++; $tip = 'unclear: the site answers 403 to everything from this client. Test from an allowed address.' }
-      elseif ($s[8] -eq '403' -or $s[9] -eq '403') { $verdict = 'FALSE POSITIVE'; $color = 'Red'; $sum.bad++; $tip = 'false positive: a harmless request got 403. Find the rule in the Apache error log (AH01630).' }
+      elseif ($s[9] -eq '403' -or $s[10] -eq '403') { $verdict = 'FALSE POSITIVE'; $color = 'Red'; $sum.bad++; $tip = 'false positive: a harmless request got 403. Find the rule in the Apache error log (AH01630).' }
       elseif (-not $missed.Count) { $verdict = 'PROTECTED'; $color = 'Green'; $sum.good++; $tip = '' }
       elseif ($s[0] -match '^30') { $verdict = 'REDIRECT'; $color = 'Yellow'; $sum.unclear++; $tip = 'redirect: the redirect answers before the rules. Test the final address too.' }
       else { $verdict = 'NOT PROTECTED'; $color = 'Red'; $sum.bad++; $tip = 'not protected: check that the name goes through the proxy and that the Include covers its VirtualHost.' }
     }
     if ($tip -and -not $tips.Contains($tip)) { [void]$tips.Add($tip) }
     $url = $t.Url; if ($url.Length -gt 48) { $url = $url.Substring(0, 45) + '...' }
-    $cells = $s + @('') * (10 - $s.Count)
+    $cells = $s + @('') * (11 - $s.Count)
     [void]$script:report.Add(($row -f (@($url) + $cells + $verdict)))
     Write-Host ("{0,-$w} |" -f $url) -NoNewline
-    for ($i = 0; $i -lt 10; $i++) {
-      if ($i -in 1, 6, 8) { Write-Host ' |' -NoNewline }
+    for ($i = 0; $i -lt 11; $i++) {
+      if ($i -in 1, 7, 9) { Write-Host ' |' -NoNewline }
       Write-Cell $cells[$i] $kinds[$i]
     }
     Write-Host ' | ' -NoNewline; Write-Host $verdict -ForegroundColor $color
@@ -182,6 +184,7 @@ function Invoke-ExternalTest($Targets, [int[]]$On, [string]$Version) {
   Say; Say 'Legend' 'White'
   Say '  PAGE normal page            B1  Unicode separator     B1b dot-only segment   B2  cookieless token + ".."'
   Say '  B2b  ".." right before "?"  HDR X-Cmd header          B3  U+00A0 (optional)  B4  quote + space (optional)'
+  Say '  B1c  control char in path'
   Say '  QUOT quoted word            DASH en dash              000 = no answer'
   Say "  A 403 can also come from a WAF or CDN in front: only the proxy's own logs prove who answered."
   if ($ReportOut) { $script:report | Out-File -FilePath $ReportOut -Encoding UTF8; Write-Host "Report saved to $ReportOut (never commit it)" }
@@ -330,7 +333,7 @@ if (-not $hasIis) { Say '  To test the proxy filter from this computer add  -Tar
 if ($run['Updates and restart']) { Guard 'Updates and restart' {
   $patch = @(Get-Service -ErrorAction SilentlyContinue | Where-Object { "$($_.Name) $($_.DisplayName)" -match '0patch' })
   if ($legacy) {
-    Result 'WARN' 'this Windows version gets no Microsoft fix for CVE-2026-142748 or CVE-2026-105519' 'No Microsoft fix for this Windows version: isolate, upgrade or replace it. A third-party micropatch (0patch) exists for 2012 and 2012 R2: see docs/17, section 10.'
+    Result 'WARN' 'this Windows version gets no Microsoft fix for CVE-2026-142748 or CVE-2026-105519' 'No Microsoft fix for this Windows version: isolate, upgrade or replace it. A third-party micropatch (0patch) exists for 2008 R2, 2012 and 2012 R2: see docs/17, section 10.'
     if ($patch.Count) { Result 'INFO' "0patch agent found ($($patch[0].Status)): check in its console that the patches for both CVEs are applied" }
     else { Result 'INFO' '0patch agent not found' }
   }

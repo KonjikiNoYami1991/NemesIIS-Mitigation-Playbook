@@ -106,6 +106,7 @@ analyse() { # c:NAME or h:COMMAND
     fv=4.0
     grep -qi 'X-Cmd' <<<"$one" && grep -qF '[a-z](\(|%(25)?28)' <<<"$one" && fv=4.1
     [ $fv = 4.1 ] && grep -qF '(\.|%(25)?2e){2}\?' <<<"$one" && fv=4.2
+    [ $fv = 4.2 ] && grep -qF '|7f|c2%(25)?[89]' <<<"$one" && fv=4.3
     f3=0; grep -qF '%(25)?u00a0' <<<"$one" && f3=1; f4=0; grep -qF '%(25)?(22|u0022)' <<<"$one" && f4=1
     info "rules file: V$fv, $form form, optional blocks 3 $(onoff $f3) and 4 $(onoff $f4): $f"
     # Several files: keep the oldest version, and an optional block only if every file enables it.
@@ -117,8 +118,8 @@ analyse() { # c:NAME or h:COMMAND
     ko "no NemesIIS V4 rules in the loaded configuration"; ver=none; o3=0; o4=0
     todo "Include apache/nemesiis-v4-global-if.conf once at server level (docs/20)."
   else
-    if [ $ver = 4.2 ]; then ok "rules version: 4.2 (current)"; else
-      warn "rules version: $ver, the current one is 4.2"; todo "Update the rule file to V4.2 (docs/20), then syntax check and graceful reload."; fi
+    if [ $ver = 4.3 ]; then ok "rules version: 4.3 (current)"; else
+      warn "rules version: $ver, the current one is 4.3"; todo "Update the rule file to V4.3 (docs/20), then syntax check and graceful reload."; fi
     if [ $if_form = 0 ] && [ $rw_form = 1 ]; then
       warn "only the mod_rewrite form is loaded: a VirtualHost without its own Include is NOT covered"
       todo "Add the <If> form once at server level, so that every VirtualHost is covered (docs/20)."; fi

@@ -8,7 +8,7 @@
 
 [![CVE](https://img.shields.io/badge/CVE-2026--142748-critical?style=for-the-badge&color=b60205)](https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-142748)
 [![CISA KEV](https://img.shields.io/badge/CISA-KEV-b60205?style=for-the-badge)](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)
-![Lab](https://img.shields.io/badge/lab-0%2F92%20bypasses-2ea44f?style=for-the-badge)
+![Lab](https://img.shields.io/badge/lab-0%2F115%20bypasses-2ea44f?style=for-the-badge)
 <br>
 ![Apache](https://img.shields.io/badge/Apache-2.4-d22128?style=flat-square&logo=apache)
 ![IIS](https://img.shields.io/badge/IIS-ASP.NET%204.x-5c2d91?style=flat-square&logo=windows)
@@ -29,7 +29,7 @@
 
 ## 💥 Why this exists
 
-**NemesIIS** (CVE-2026-142748) is an unauthenticated remote code execution in ASP.NET on IIS. It is actively exploited and listed in CISA KEV. Supported Windows versions got a patch. **Windows Server 2012 / 2012 R2 got none from Microsoft**: their extended support ended on October 13, 2026. A third-party micropatch exists (0patch, paid, not tested here): see [docs/17](docs/17-public-guidance-update.md), section 10.
+**NemesIIS** (CVE-2026-142748) is an unauthenticated remote code execution in ASP.NET on IIS. It is actively exploited and listed in CISA KEV. Supported Windows versions got a patch. **Windows Server 2012 / 2012 R2 got none from Microsoft**: their extended support ended on October 13, 2026. A third-party micropatch exists, also for 2008 R2 (0patch, paid, not tested here); it is installed on Windows, not on the proxy: see [docs/17](docs/17-public-guidance-update.md), section 10.
 
 If you still run those servers behind an Apache reverse proxy, the proxy is the one place where you can stop the attack today. This repository is a generic, lab-tested way to do that: the filter, the test harness, the pitfalls and the checklists.
 
@@ -53,7 +53,7 @@ Each block loads one script in memory, checks its SHA-256 and defines a command.
 
 ```bash
 U=https://raw.githubusercontent.com/KonjikiNoYami1991/NemesIIS-Mitigation-Playbook/main/scripts/linux/nemesiis-check.sh
-S=35c1a21c4a24a3a43a641a779737a4716ae548c2b26c9378b8176dc7bcbfab90
+S=c7b17914336648516b945c6a9fa7e983a04fcd979862c10101d5ab02e6012fc7
 nemesiis() {
   local s; s=$(curl -fsSL "$U") || return 2
   if [ "$(printf '%s\n' "$s" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -d' ' -f1)" = "$S" ]; then
@@ -72,7 +72,7 @@ nemesiis external --authorized --profile proxy.json       # from outside: every 
 
 ```powershell
 $u='https://raw.githubusercontent.com/KonjikiNoYami1991/NemesIIS-Mitigation-Playbook/main/scripts/windows/NemesIIS-Check.ps1'
-$h='bbcc4fa043bb925e1227b11cddf84f0fb4ba8db8ba09d72f865e35b2e9823ad8'
+$h='e6db829196844b0b061de537b1f3749308403253382d754d203d211632146119'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
 $b=(New-Object Net.WebClient).DownloadData($u)
 $ok=(([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b)) -replace '-') -eq $h)
@@ -139,12 +139,12 @@ The full procedure, with backups and rollback, is in [docs/20](docs/20-global-co
 
 ## 🔬 Lab results
 
-Test harness: 92 cases (benign requests, every character family in every encoding, raw bytes).
+Test harness: 115 cases (benign requests, every character family in every encoding, raw bytes).
 
 | Setup | Requests that got through |
 |---|---|
-| **V4.2**, `<If>` and `mod_rewrite` files, HTTP and TLS, Apache 2.4.58 and 2.4.72 | 🟢 **0 / 92** each |
-| No filter (control) | 🔴 54 / 92 |
+| **V4.3**, `<If>` and `mod_rewrite` files, HTTP and TLS, Apache 2.4.58 and 2.4.72 | 🟢 **0 / 115** each |
+| No filter (control) | 🔴 69 / 115 |
 | V4.1 with optional blocks 3 and 4, Apache 2.4.72 | 🟢 **0 / 77** |
 | V4 `mod_rewrite`, Docker proxy + backend, Apache 2.4.72 | 🟢 **0 / 51** |
 | V4 global `<If>`, 7 VirtualHost types (proxy, rewrite `[P]`, balancer, `Require ip`, `Require all granted`, `AuthMerging Or`, own `<If>`) | 🟢 **0 / 51** each |
@@ -165,6 +165,7 @@ Details: [docs/18](docs/18-v4-candidate-lab-tests.md), [docs/20](docs/20-global-
 | U+1680, U+2000-200B, U+202F, U+205F, U+3000, U+FF09, U+FF0C, fullwidth digits | ✅ from Microsoft's WAF expressions |
 | Encoded NUL; encoded CR/LF in the path | ✅ |
 | Dot-only path segments (`/.../`, `..%20`, encoded, backslash): the long-path precondition probe | ✅ block 1b |
+| Control characters in the path; segments ending with U+00A0 (`..%C2%A0/`) | ✅ block 1c (V4.3) |
 | Cookieless-session token + dot segments, raw or encoded (CVE-2026-105519 shape) | ✅ block 2 (V4.1) |
 | Any path ending in `..` right before `?`, without a token | ✅ block 2b (V4.2) |
 | Command headers `X-C`, `X-Cmd`, `X-NT`, `X-Marker`, `X-Op`, `X-Exe`, `X-Args`, `X-Whoami`, `X-NemesIIS` | ✅ block 5 (V4.2) |

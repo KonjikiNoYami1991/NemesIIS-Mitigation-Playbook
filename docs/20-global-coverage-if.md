@@ -147,6 +147,35 @@ Over **HTTP/2** and with **POST** requests, one probe per block (1, 1b, 2, 2b; 5
 
 Not tested: an IIS backend.
 
+## V4.3: block 1c, from 0patch's analysis of Microsoft's fix
+
+The micropatch itself cannot run on the proxy: it changes `nativerd.dll` inside IIS and needs the 0patch agent on Windows. Its article also describes what Microsoft's fix now refuses. Compared with V4.2:
+
+| Shape refused by Microsoft's fix | On the proxy |
+|---|---|
+| U+201C, U+201D, U+2028, U+2029, U+FF02, U+0085 | already denied everywhere in the request line (block 1) |
+| Control character in the path | **new, block 1c.** V4.2 denied only NUL, CR and LF |
+| Segment ending with U+00A0 | **new, block 1c**, also mixed with dots and spaces. V4.2 let `/a/..%C2%A0/b.aspx` through, unless optional block 3 was on |
+| Segment ending with a dot or a space | dot-only segments: block 1b. Others: counted by the log hunt (`dot_space_end`), not denied: links copied with a final full stop are common |
+| 8.3 short name (`progra~1`) | counted by the log hunt (`short_name`), not denied: real files can have such names |
+| Empty segment (`//`) | not denied: common in legitimate links |
+| URL escaping in error pages (`ErrorFormatter`) | not visible to a proxy |
+
+Block 1c is a **precaution**: no public report read so far says that attacks use them, and Http.sys refuses encoded control characters by default (`AllowRestrictedChars` = 0, [Microsoft](https://learn.microsoft.com/en-US/troubleshoot/developer/webapps/iis/iisadmin-service-inetinfo/httpsys-registry-windows)). Before deploying, check `control_in_path` and `nbsp_segment_end` with `apache-log-hunt.sh`.
+
+### Lab: Apache 2.4.58 and 2.4.72, reverse proxy + backend, 115 cases
+
+| Configuration | Unexpected outcomes |
+|---|---|
+| `<If>` file: `ProxyPass`, `ProxyPass nocanon`, `RewriteRule [P]` | 0 / 115 each |
+| `mod_rewrite` file: `ProxyPass nocanon`, `RewriteRule [P]` | 0 / 115 each |
+| both files, blocks 3 and 4 enabled | 0 / 115 each |
+| both files over TLS | 0 / 115 each |
+| V4.2 files with `--v42` (2.4.58), V4.1 files with `--v41` (2.4.72) | 0 / 115 each: the 15 new cases pass through, as expected |
+| no filter (control) | 69 / 115 |
+
+One control-character probe also got `403` over HTTP/2 and with POST. Not tested: an IIS backend, and whether IIS would accept these shapes.
+
 ## Optional blocks 3 and 4 in `<If>` form
 
 `nemesiis-v4-global-if.conf` now carries the optional blocks 3 and 4 at the end of the file, **commented out**, with the same logic as the `mod_rewrite` file. Both stay off by default: they trade a small gain in coverage for a higher false-positive risk.

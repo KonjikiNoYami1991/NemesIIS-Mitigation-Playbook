@@ -17,12 +17,12 @@ set -uo pipefail
 BASE=${NEMESIIS_BASE_URL:-https://raw.githubusercontent.com/KonjikiNoYami1991/NemesIIS-Mitigation-Playbook/main}
 # Updated by scripts/dev/update-hashes.sh
 sha_of() { case "$1" in
-  scripts/linux/apache-analyze.sh)          echo 65dc577a8b9749d84251cb16e4892c17354a1553020e0dbc6d034e311f658236 ;;
-  scripts/linux/apache-log-hunt.sh)         echo 41ac0509a941dc0dafed5b300ddab4c3f3eb6429207802e9893149208110925a ;;
-  scripts/linux/external-block-test.sh)     echo 7240675e6f2c19d6675abfeae60f40be69a6172deceeb617f2c94ced6d95f91b ;;
-  scripts/linux/lab-test-nemesiis-rule.py)  echo 1d868895f67824d2443d72125644f938c918929720db0cf73196d112fc86deb6 ;;
+  scripts/linux/apache-analyze.sh)          echo fbbf927e02abf73afbd5eba47a78a8ae6caeef9cdc5943f335e7d9b9cd1f1560 ;;
+  scripts/linux/apache-log-hunt.sh)         echo 83541c112083f63ba318659babc47edeb53d0f559a925fca2dc66a00886e2875 ;;
+  scripts/linux/external-block-test.sh)     echo a91f07c697af9ffc9f7f52df8107c0e67bd0373a5318b483f87e44a24ea9564a ;;
+  scripts/linux/lab-test-nemesiis-rule.py)  echo af97ef420096188b0c80742309fc494e03c5595465d2e96584fa8da3edee3f81 ;;
   scripts/linux/proxy-rules-verify.sh)      echo 8cbf84877c54301242493976d2062a2fb4f7d8a32e80e23b901070a70ca8e8e5 ;;
-  apache/nemesiis-v4-global-if.conf)        echo 6950ddb27c174b60dc7dc88210402907f71e60b95016d0b5cd941879d0f2dbe1 ;;
+  apache/nemesiis-v4-global-if.conf)        echo a077e01cc4609bf57e0dd990099c858c5fd6e0bd7b6d2871a95c8ceb078fa35b ;;
 esac; }
 
 root=""; src=${BASH_SOURCE[0]:-}

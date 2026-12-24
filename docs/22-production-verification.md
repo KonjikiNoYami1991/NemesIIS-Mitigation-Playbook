@@ -1,6 +1,6 @@
 # Verifying a deployed proxy and enabling the optional blocks
 
-> **Read-only** except where marked. This document follows a deployment of the V4.1 or V4.2 `<If>` rules ([docs/20](20-global-coverage-if.md)) and answers three questions: *are the rules running as published?*, *is every public name protected?*, *can the optional blocks 3 and 4 be enabled safely?*
+> **Read-only** except where marked. This document follows a deployment of the V4.1 to V4.3 `<If>` rules ([docs/20](20-global-coverage-if.md)) and answers three questions: *are the rules running as published?*, *is every public name protected?*, *can the optional blocks 3 and 4 be enabled safely?*
 >
 > The three scripts below print client addresses, host names, paths and query strings from your environment. Read their output locally; never paste it into tickets, chats or repositories ([docs/14](14-privacy-review.md)).
 
@@ -34,7 +34,7 @@ The script exits with `1` on any failure. Times in Apache's error log are local 
 scripts/linux/external-block-test.sh -f hosts.txt
 scripts/linux/external-block-test.sh --optional 3,4 www.example.com
 scripts/linux/external-block-test.sh --authorized --profile proxy.json          # from apache-analyze.sh
-scripts/linux/external-block-test.sh --filter-version 4.1 www.example.com       # rules older than V4.2
+scripts/linux/external-block-test.sh --filter-version 4.1 www.example.com       # deployed rules: 4.1 or 4.2
 scripts/linux/external-block-test.sh --scheme http --connect 127.0.0.1:8080 a.example.com   # lab
 ```
 

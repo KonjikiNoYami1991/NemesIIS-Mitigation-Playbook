@@ -54,11 +54,11 @@ Supported Windows versions: install Microsoft's updates and restart the whole se
 
 Leave optional blocks 3 and 4 off until the log review in `docs/22-production-verification.md` has been done.
 
-### C. Update the filter (for example V4.1 to V4.2)
+### C. Update the filter (for example V4.1 to V4.3)
 
 1. `nemesiis analyze`: which version, which form (`<If>` or `mod_rewrite`), which file, optional blocks on or off.
 2. **Compare the deployed file with the published one** (`diff`, or `nemesiis verify --rules FILE`). Look for **local rules** and for optional blocks that were **enabled**: replacing the whole file would silently lose both. Show the differences and agree on the result.
-3. Check the logs for what the new version adds. For V4.2: `dotdot_query` in `nemesiis hunt`, and ask whether any application uses the headers `X-Op`, `X-Exe`, `X-Args`, `X-Whoami` or `X-NemesIIS`.
+3. Check the logs for what the new version adds. For V4.3: `control_in_path` and `nbsp_segment_end` in `nemesiis hunt`. For V4.2: `dotdot_query` in `nemesiis hunt`, and ask whether any application uses the headers `X-Op`, `X-Exe`, `X-Args`, `X-Whoami` or `X-NemesIIS`.
 4. With approval: backup, change, syntax check. If it fails, restore the backup and stop. Then graceful reload.
 5. Verify: `nemesiis verify --rules FILE` with `--httpd` or `--container` and `--error-log` (is the new file loaded and live?), then the external test, then the user tries the real applications.
 6. If something breaks: rollback first, analysis later.
