@@ -12,7 +12,7 @@
 #
 # -Since           start of the period to search (default 2026-12-01)
 # -Optional 3,4    the proxy also enables optional blocks 3 and/or 4: count them in the verdict
-# -FilterVersion   4.1 or 4.2 when the deployed rules are older than V4.3
+# -FilterVersion   4.1 or 4.2 when the deployed rules are older than V4.3 (block 1c)
 # -SkipCertificateCheck   lab only
 # -ReportOut       also save the text shown on screen
 # -MaxLogMB        IIS log volume to read, newest first (default 1024)
