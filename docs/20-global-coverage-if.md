@@ -167,7 +167,7 @@ Block 1c is a **precaution**: no public report read so far says that attacks use
 
 | Example | Why it exists |
 |---|---|
-| `/Report%C3%A2%C2%80%C2%93final.pdf` | a UTF-8 name converted twice: the en dash became three characters, two of them in U+0080-U+009F. Common in file shares |
+| `/Report%C3%A2%C2%80%C2%93final.pdf` | a UTF-8 name converted twice: the en dash became three characters, two of them in U+0080-U+009F |
 | `/citt%C3%83%C2%A0/map.pdf` | same, for an accented letter: the segment ends with U+00A0 |
 | `/Notes%C2%A0/a.pdf` | a no-break space pasted at the end of a folder name |
 | `/5%2510%2515.pdf` | the file `5%10%15.pdf`: a literal `%` followed by two digits |
