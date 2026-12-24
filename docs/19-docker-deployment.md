@@ -11,6 +11,8 @@
 
 ## Procedure
 
+The script replaces the **whole** file. When you update a filter already in production, first carry over your local rules and any optional block you had enabled: the diff in step 1 shows them.
+
 Script: [`scripts/linux/deploy-nemesiis-filter-docker.sh`](../scripts/linux/deploy-nemesiis-filter-docker.sh).
 
 ```bash
@@ -42,7 +44,8 @@ Limits: the pre-validation container does not receive the original container's e
 |---|---|---|
 | 1. Vendor Unicode characters, all encodings, NUL, CR/LF in the path | on | always, after staging tests |
 | 2. Cookieless token + dot segments (V4.1: raw and encoded) | on | always; first check that no legitimate request matches it (docs/20, "V4.1") |
-| 5. Command headers `X-C`, `X-Cmd`, `X-NT`, `X-Marker` (V4.1) | on | always |
+| 2b. Path ending in `..` right before `?`, without a token (V4.2) | on | always; first check `dotdot_query` in the log hunt (docs/20, "V4.2") |
+| 5. Command headers `X-C`, `X-Cmd`, `X-NT`, `X-Marker`, and since V4.2 `X-Op`, `X-Exe`, `X-Args`, `X-Whoami`, `X-NemesIIS` | on | always; first check that no application uses these names |
 | 3. U+00A0, Windows-1252 `%93`/`%94` | off | logs show no legitimate occurrences |
 | 4. Encoded straight quote followed by whitespace | off | no search form or application path submits quoted phrases, or the block is scoped to specific paths |
 
