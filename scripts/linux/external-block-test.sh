@@ -17,7 +17,7 @@
 #   --connect ADDR:PORT      send every request to ADDR:PORT keeping the Host/SNI (curl --connect-to),
 #                            e.g. to test a lab proxy or one node behind a balancer
 #   --optional 3,4           also count optional blocks 3 and/or 4 in the verdict (default: shown only)
-#   --filter-version 4.1     the deployed rules are older than V4.2: block 2b is shown, not counted
+#   --filter-version 4.1     the version of the deployed rules, if older: newer blocks (2b, 1c) are shown, not counted
 #   -k                       do not verify TLS certificates (lab only)
 #
 # Run it ONLY against hosts you are authorized to test. The probes are harmless (no payload is
@@ -37,7 +37,7 @@ Usage: external-block-test.sh [options] TARGET [TARGET ...]
   --timeout SECONDS      per request (default 8)
   --connect ADDR:PORT    connect here, keep the Host/SNI
   --optional 3,4         count optional blocks 3 and/or 4 in the verdict
-  --filter-version 4.1   rules older than V4.2: block 2b shown, not counted
+  --filter-version 4.1   deployed rules are older: newer blocks (2b, 1c) shown, not counted
   -k                     do not verify TLS certificates (lab only)
 U
 }
@@ -118,10 +118,10 @@ if [ -n "$profile" ] && [ $authorized = 0 ]; then
   [ "$a" = yes ] || { echo "Nothing sent. Add --authorized if you may test every target." >&2; exit 2; }
 fi
 
-want3=0; want4=0; want2b=1
+want3=0; want4=0; want2b=1; want1c=1
 case ",$optional," in *,3,*) want3=1 ;; esac
 case ",$optional," in *,4,*) want4=1 ;; esac
-case "$version" in 4|4.0|4.1) want2b=0 ;; esac
+case "$version" in 4|4.0|4.1) want2b=0; want1c=0 ;; 4.2) want1c=0 ;; esac
 
 probe() { # path [extra curl args...] -> HTTP status, or 000 when there is no answer
   local x=$1; shift
@@ -137,9 +137,9 @@ paint() { # status wanted(block|pass|info) -> coloured, 4 columns wide
 w=20; for t in "${targets[@]}"; do read -r s h p path <<<"$t"; u=$(show "$s" "$h" "$p" "$path"); [ ${#u} -gt $w ] && w=${#u}; done; [ $w -gt 48 ] && w=48
 echo "${B}NemesIIS external test${N}  $(date -u +%Y-%m-%dT%H:%M:%SZ)  targets: ${#targets[@]}"
 echo
-printf "${B}%-${w}s | %4s | %4s %4s %4s %4s %4s | %4s %4s | %4s %4s | %s${N}\n" "" "" "must" "be" "403" "" "" "opt." "" "must" "pass" ""
-printf "${B}%-${w}s | %4s | %4s %4s %4s %4s %4s | %4s %4s | %4s %4s | %s${N}\n" TARGET PAGE B1 B1b B2 B2b HDR B3 B4 QUOT DASH VERDICT
-line=$(printf '%*s' $((w+83)) ''); echo "${line// /-}"
+printf "${B}%-${w}s | %4s | %4s %4s %4s %4s %4s %4s | %4s %4s | %4s %4s | %s${N}\n" "" "" "must" "be" "403" "" "" "" "opt." "" "must" "pass" ""
+printf "${B}%-${w}s | %4s | %4s %4s %4s %4s %4s %4s | %4s %4s | %4s %4s | %s${N}\n" TARGET PAGE B1 B1b B1c B2 B2b HDR B3 B4 QUOT DASH VERDICT
+line=$(printf '%*s' $((w+88)) ''); echo "${line// /-}"
 
 ok=0; ko=0; unclear=0; todo=()
 note() { local x; for x in ${todo[@]+"${todo[@]}"}; do [ "$x" = "$1" ] && return; done; todo+=("$1"); }
@@ -149,10 +149,11 @@ for t in "${targets[@]}"; do
   norm=$(probe "$path")
   if [ "$norm" = 000 ]; then
     unclear=$((unclear+1)); note "no answer: check DNS, firewall, port and certificate (-k only in a lab)."
-    printf "%-${w}s | %4s | %-24s | %-9s | %-9s | %s\n" "$u" 000 "" "" "" "${C}NO ANSWER${N}"; continue
+    printf "%-${w}s | %4s | %-29s | %-9s | %-9s | %s\n" "$u" 000 "" "" "" "${C}NO ANSWER${N}"; continue
   fi
   b1=$(probe "${path}nemesiis-test%E2%80%A8x")
   b1b=$(probe "${path}x/.../nemesiis-test")
+  b1c=$(probe "${path}nemesiis-test%01x")
   b2=$(probe "/(X(1))%5Cadmin%5C..?x=1")
   b2b=$(probe "${path}nemesiis-test%5C..?x=1")
   hdr=$(probe "$path" -H "X-Cmd: test")
@@ -161,7 +162,7 @@ for t in "${targets[@]}"; do
   quot=$(probe "$path?q=%22via%22")
   dash=$(probe "$path?q=a%E2%80%93b")
 
-  required=("$b1" "$b1b" "$b2" "$hdr"); [ $want2b = 1 ] && required+=("$b2b")
+  required=("$b1" "$b1b" "$b2" "$hdr"); [ $want2b = 1 ] && required+=("$b2b"); [ $want1c = 1 ] && required+=("$b1c")
   [ $want3 = 1 ] && required+=("$b3"); [ $want4 = 1 ] && required+=("$b4")
   all403=1; for x in "${required[@]}"; do [ "$x" = 403 ] || all403=0; done
   if [ "$norm" = 403 ]; then
@@ -178,9 +179,9 @@ for t in "${targets[@]}"; do
     v="${R}NOT PROTECTED${N}"; ko=$((ko+1))
     note "not protected: check that the name goes through the proxy and that the Include covers its VirtualHost."
   fi
-  o3=info; [ $want3 = 1 ] && o3=block; o4=info; [ $want4 = 1 ] && o4=block; o2b=info; [ $want2b = 1 ] && o2b=block
-  printf "%-${w}s | %4s | %s %s %s %s %s | %s %s | %s %s | %s\n" "$u" "$norm" "$(paint "$b1" block)" "$(paint "$b1b" block)" \
-    "$(paint "$b2" block)" "$(paint "$b2b" $o2b)" "$(paint "$hdr" block)" "$(paint "$b3" $o3)" "$(paint "$b4" $o4)" \
+  o3=info; [ $want3 = 1 ] && o3=block; o4=info; [ $want4 = 1 ] && o4=block; o2b=info; [ $want2b = 1 ] && o2b=block; o1c=info; [ $want1c = 1 ] && o1c=block
+  printf "%-${w}s | %4s | %s %s %s %s %s %s | %s %s | %s %s | %s\n" "$u" "$norm" "$(paint "$b1" block)" "$(paint "$b1b" block)" \
+    "$(paint "$b1c" $o1c)" "$(paint "$b2" block)" "$(paint "$b2b" $o2b)" "$(paint "$hdr" block)" "$(paint "$b3" $o3)" "$(paint "$b4" $o4)" \
     "$(paint "$quot" pass)" "$(paint "$dash" pass)" "$v"
 done
 echo

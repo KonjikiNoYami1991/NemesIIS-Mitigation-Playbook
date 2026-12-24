@@ -13,11 +13,12 @@ and never as broad fuzzing against production.
 Usage:
   python3 -I lab-test-nemesiis-rule.py [--host 127.0.0.1] [--port 8080] [--authorized]
                                        [--tls [--insecure]] [--host-header vhost.example.com]
-                                       [--v40 | --v41] [--expect-block-optional]
+                                       [--v40 | --v41 | --v42] [--expect-block-optional]
                                        [--expect-block-structural] [--failures-only]
                                        [--profile FILE]
   --v40: the tested file is V4.0 (no block 2 / block 5 of V4.1): their cases are expected to pass.
   --v41: the tested file is V4.1 (no block 2b, shorter header list of V4.2).
+  --v42: the tested file is V4.2 (no block 1c).
   --profile: JSON written by apache-analyze.sh or NemesIIS-Check.ps1 ("-" = standard input). Hosts,
              ports, rule version and enabled optional blocks come from it. Never commit that file.
 Exit code: 0 if every case matched its expectation, 1 otherwise.
@@ -94,6 +95,35 @@ COOKIELESS_PASS_CASES = [
     ("benign-cookieless-dotdot-query", b"/(X(1))/a.aspx?u=/../", "pass"),
 ]
 
+# V4.3 block 1c: control characters in the path, segments ending with U+00A0.
+PATH_CONTROL_CASES = [
+    ("control-01", b"/a%01b.aspx", "block"),
+    ("control-tab", b"/a%09b.aspx", "block"),
+    ("control-1f-double", b"/a%251fb.aspx", "block"),
+    ("control-7f", b"/a%7Fb.aspx", "block"),
+    ("control-u0080", b"/a%C2%80b.aspx", "block"),
+    ("control-u009f-raw", b"/a\xc2\x9fb.aspx", "block"),
+    ("control-percent-u-double", b"/a%25u0001b.aspx", "block"),
+    ("dotdot-tab", b"/a/..%09/b.aspx", "block"),
+]
+PATH_NBSP_CASES = [
+    ("nbsp-dotdot", b"/a/..%C2%A0/b.aspx", "block"),
+    ("nbsp-dotdot-5c", b"/a%5C..%C2%A0%5Cb.aspx", "block"),
+    ("nbsp-end", b"/b.aspx%C2%A0", "block"),
+    ("nbsp-end-query", b"/b.aspx%c2%a0?x=1", "block"),
+    ("nbsp-double", b"/a/..%25C2%25A0/b.aspx", "block"),
+    ("nbsp-raw", b"/a/..\xc2\xa0/b.aspx", "block"),
+    ("nbsp-then-dot-space", b"/a%C2%A0.%20/b.aspx", "block"),
+]
+PATH_PASS_CASES = [
+    ("benign-tab-in-query", b"/q?t=a%09b", "pass"),
+    ("benign-copyright-path", b"/a%C2%A9b.pdf", "pass"),
+    ("benign-space-double", b"/a%2520b.pdf", "pass"),
+    ("benign-accent-path", b"/citt%C3%A0/", "pass"),
+    ("benign-space-end", b"/a%20/b.pdf", "pass"),
+    ("benign-tilde-user", b"/~user1/", "pass"),
+]
+
 # V4.1 block 5: command headers reported after compromise. (identifier, extra headers, expected)
 HEADER_CASES = [
     ("header-x-c", b"X-C: test\r\n", "block"),
@@ -135,6 +165,8 @@ HEADER_PASS_CASES = [
 
 OPTIONAL_CASES = [
     ("u00a0-enc", b"/q?t=a%C2%A0b", "block"),
+    ("u00a0-query-end", b"/q?t=a%C2%A0", "block"),
+    ("u00a0-inside-path", b"/a%C2%A0b.pdf", "block"),
     ("cp1252-quote-93", b"/q?t=%93x%94", "block"),
     ("cp1252-quote-double", b"/q?t=%2593", "block"),
     ("u00a0-iis-u", b"/q?t=a%u00a0b", "block"),
@@ -238,6 +270,8 @@ def main() -> int:
                     help="the tested file is V4.0: block 2 and block 5 cases are expected to pass")
     ap.add_argument("--v41", action="store_true",
                     help="the tested file is V4.1: the cases added in V4.2 are expected to pass")
+    ap.add_argument("--v42", action="store_true",
+                    help="the tested file is V4.2: the block 1c cases are expected to pass")
     ap.add_argument("--failures-only", action="store_true", help="print only unexpected results and the totals")
     ap.add_argument("--expect-block-optional", action="store_true",
                     help="optional Block 3 is enabled in the tested configuration")
@@ -253,6 +287,7 @@ def main() -> int:
             return 2
         args.v40 = args.v40 or version in ("4", "4.0")
         args.v41 = args.v41 or version == "4.1"
+        args.v42 = args.v42 or version == "4.2"
         args.expect_block_optional = args.expect_block_optional or "3" in optional
         args.expect_block_structural = args.expect_block_structural or "4" in optional
         targets = [(host, port, host, tls) for host, port, tls in profile_targets]
@@ -276,6 +311,9 @@ def main() -> int:
 def run_target(args, host: str, port: int, host_header: str, tls: bool) -> int:
     """Run every case against one target and return the number of unexpected results."""
     old41 = args.v40 or args.v41
+    old42 = old41 or args.v42
+    # Without block 1c, block 3 still denies every U+00A0.
+    nbsp_old = old42 and not args.expect_block_optional
 
     def url(cases, passes=False, keep=()):
         return [(i, t, "pass" if passes and i not in keep else e, b"") for i, t, e in cases]
@@ -286,6 +324,8 @@ def run_target(args, host: str, port: int, host_header: str, tls: bool) -> int:
     # (section title, [(identifier, target, expected, extra headers)])
     sections = [
         ("Blocks 1 and 1b: characters, encodings, dot-only segments", url(BASE_CASES)),
+        ("Block 1c: control characters and final U+00A0 in the path",
+         url(PATH_CONTROL_CASES, old42) + url(PATH_NBSP_CASES, nbsp_old) + url(PATH_PASS_CASES)),
         # In V4.0 "cookieless-x-dotdot" is still blocked by block 1b ("..." segment).
         ("Block 2: cookieless token + '..'",
          url(COOKIELESS_CASES, args.v40, ("cookieless-x-dotdot",)) + url(COOKIELESS_PASS_CASES)),

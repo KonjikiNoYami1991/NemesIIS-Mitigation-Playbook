@@ -33,7 +33,8 @@ These are background sources, not proof that any sample in this repository is a 
 
 ## Added 2026-12-24 (see docs/17-public-guidance-update.md, section 10)
 
-- [0patch: micropatches for CVE-2026-142748](https://0patch.com/blog/micropatches-released-for-nemesiis-net-framework-remote-code-execution-vulnerabil) and [for CVE-2026-105519](https://0patch.com/blog/micropatches-released-for-microsoft-internet-information-services-rce-vulnerabili): third-party, cover Windows Server 2012 / 2012 R2.
+- [0patch: micropatches for CVE-2026-142748](https://0patch.com/blog/micropatches-released-for-nemesiis-net-framework-remote-code-execution-vulnerabil) and [for CVE-2026-105519](https://0patch.com/blog/micropatches-released-for-microsoft-internet-information-services-rce-vulnerabili): third-party. The first also covers Windows Server 2008 R2, Windows 7 and supported Windows without the December updates.
+- [Microsoft: Http.sys registry settings](https://learn.microsoft.com/en-US/troubleshoot/developer/webapps/iis/iisadmin-service-inetinfo/httpsys-registry-windows): `AllowRestrictedChars`.
 - [Microsoft Security Blog: exploitation, mitigation and Defender guidance](https://www.microsoft.com/en-us/security/blog/2026/12/11/critical-asp-net-iis-vulnerabilities-exploitation-mitigation-microsoft-defender-guidance/)
 - [Unit 42: NemesIIS](https://unit42.paloaltonetworks.com/nemesiis-cve-2026-142748/)
 - [watchTowr: NemesIIS FAQ](https://watchtowr.com/intelligence/nemesiis-microsoft-iis-cve-2026-142748-faq/) and [nemesiis.org](https://nemesiis.org/): fixed builds.
