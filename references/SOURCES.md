@@ -31,4 +31,11 @@ These are background sources, not proof that any sample in this repository is a 
 - [Sophos IoC list for NemesIIS (GitHub CSV)](https://github.com/sophoslabs/IoCs/blob/master/NemesIIS_IOCs_Dec2026.csv)
 - [Apache HTTP Server 2.4 security vulnerabilities](https://httpd.apache.org/security/vulnerabilities_24.html): 2.4.72 still the latest release on 2026-12-18.
 
+## Added 2026-12-24 (see docs/17-public-guidance-update.md, section 10)
+
+- [0patch: micropatches for CVE-2026-142748](https://0patch.com/blog/micropatches-released-for-nemesiis-net-framework-remote-code-execution-vulnerabil) and [for CVE-2026-105519](https://0patch.com/blog/micropatches-released-for-microsoft-internet-information-services-rce-vulnerabili): third-party, cover Windows Server 2012 / 2012 R2.
+- [Microsoft Security Blog: exploitation, mitigation and Defender guidance](https://www.microsoft.com/en-us/security/blog/2026/12/11/critical-asp-net-iis-vulnerabilities-exploitation-mitigation-microsoft-defender-guidance/)
+- [Unit 42: NemesIIS](https://unit42.paloaltonetworks.com/nemesiis-cve-2026-142748/)
+- [watchTowr: NemesIIS FAQ](https://watchtowr.com/intelligence/nemesiis-microsoft-iis-cve-2026-142748-faq/) and [nemesiis.org](https://nemesiis.org/): fixed builds.
+
 Check current availability, accuracy, and vendor updates before relying on these references.

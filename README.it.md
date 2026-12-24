@@ -8,7 +8,7 @@
 
 [![CVE](https://img.shields.io/badge/CVE-2026--142748-critical?style=for-the-badge&color=b60205)](https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-142748)
 [![CISA KEV](https://img.shields.io/badge/CISA-KEV-b60205?style=for-the-badge)](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)
-![Lab](https://img.shields.io/badge/lab-0%2F51%20aggiramenti-2ea44f?style=for-the-badge)
+![Lab](https://img.shields.io/badge/lab-0%2F92%20aggiramenti-2ea44f?style=for-the-badge)
 <br>
 ![Apache](https://img.shields.io/badge/Apache-2.4-d22128?style=flat-square&logo=apache)
 ![IIS](https://img.shields.io/badge/IIS-ASP.NET%204.x-5c2d91?style=flat-square&logo=windows)
@@ -29,7 +29,7 @@
 
 ## 💥 Perché esiste
 
-**NemesIIS** (CVE-2026-142748) è un'esecuzione remota di codice senza autenticazione in ASP.NET su IIS. È sfruttata attivamente ed è nel catalogo CISA KEV. Le versioni di Windows supportate hanno ricevuto la patch. **Windows Server 2012 / 2012 R2 no**: il supporto esteso è finito il 13 ottobre 2026.
+**NemesIIS** (CVE-2026-142748) è un'esecuzione remota di codice senza autenticazione in ASP.NET su IIS. È sfruttata attivamente ed è nel catalogo CISA KEV. Le versioni di Windows supportate hanno ricevuto la patch. **Windows Server 2012 / 2012 R2 da Microsoft non hanno avuto nulla**: il supporto esteso è finito il 13 ottobre 2026. Esiste una micropatch di terze parti (0patch, a pagamento, non provata qui): vedi [docs/17](docs/17-public-guidance-update.md), sezione 10.
 
 Se quei server stanno ancora dietro un reverse proxy Apache, il proxy è l'unico punto in cui fermare l'attacco oggi. Questo repository raccoglie un modo generico, provato in laboratorio, per farlo: il filtro, il banco di prova, le trappole e le checklist.
 
@@ -44,6 +44,48 @@ flowchart LR
 ```
 
 Il filtro guarda la riga di richiesta grezza e blocca i trucchi Unicode e le codifiche su cui si basa l'attacco: percent-encoding singolo, doppio e misto, forme `%u`, byte UTF-8 grezzi, NUL e CR/LF.
+
+## 🚀 Tutte le verifiche, senza salvare nulla
+
+Ogni blocco carica uno script in memoria, ne controlla lo SHA-256 e definisce un comando. Prova solo host che sei **autorizzato** a testare e avvisa chi si occupa di sicurezza: uno script eseguito dalla memoria può far scattare un allarme.
+
+**🐧 Linux / macOS**
+
+```bash
+U=https://raw.githubusercontent.com/KonjikiNoYami1991/NemesIIS-Mitigation-Playbook/main/scripts/linux/nemesiis-check.sh
+S=35c1a21c4a24a3a43a641a779737a4716ae548c2b26c9378b8176dc7bcbfab90
+nemesiis() {
+  local s; s=$(curl -fsSL "$U") || return 2
+  if [ "$(printf '%s\n' "$s" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -d' ' -f1)" = "$S" ]; then
+    bash -c "$s" nemesiis-check.sh "$@"
+  else echo "Hash diverso: non ho eseguito nulla" >&2; return 2; fi
+}
+```
+
+```bash
+nemesiis analyze --profile-out /tmp/proxy.json            # sul proxy: versione, regole, nomi, log
+nemesiis external www.example.com                         # dall'esterno: una riga per host
+nemesiis external --authorized --profile proxy.json       # dall'esterno: tutti i nomi trovati dall'analisi
+```
+
+**🪟 Windows** (PowerShell 3.0+, come amministratore sui server)
+
+```powershell
+$u='https://raw.githubusercontent.com/KonjikiNoYami1991/NemesIIS-Mitigation-Playbook/main/scripts/windows/NemesIIS-Check.ps1'
+$h='bbcc4fa043bb925e1227b11cddf84f0fb4ba8db8ba09d72f865e35b2e9823ad8'
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
+$b=(New-Object Net.WebClient).DownloadData($u)
+$ok=(([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b)) -replace '-') -eq $h)
+$check=$null; if ($ok) { $check=[scriptblock]::Create([Text.Encoding]::UTF8.GetString($b)) } else { Write-Warning 'Hash diverso: non ho eseguito nulla' }
+```
+
+```powershell
+& $check -ProfileOut C:\Temp\iis.json              # su IIS: riconosce l'ambiente ed esegue ciò che serve
+& $check -ComputerName SRV1,SRV2                   # più server insieme, senza copiarci nulla
+& $check -ProfilePath proxy.json -Authorized       # dall'esterno: tutti i nomi trovati dall'analisi
+```
+
+L'analisi scrive un profilo che i test accettano in input, anche tra Windows e Linux. Tutti i comandi, i limiti e cosa è stato provato: [docs/23](docs/23-run-without-download.md) (in inglese).
 
 ## ⚡ Avvio rapido
 
@@ -82,10 +124,13 @@ La procedura completa, con backup e ripristino, è in [docs/20](docs/20-global-c
 
 ## 🔬 Risultati in laboratorio
 
-Banco di prova: 51 casi (richieste innocue, ogni famiglia di caratteri in ogni codifica, byte grezzi).
+Banco di prova: 92 casi (richieste innocue, ogni famiglia di caratteri in ogni codifica, byte grezzi).
 
 | Configurazione | Richieste passate |
 |---|---|
+| **V4.2**, file `<If>` e `mod_rewrite`, HTTP e TLS, Apache 2.4.58 e 2.4.72 | 🟢 **0 / 92** ciascuno |
+| Nessun filtro (controllo) | 🔴 54 / 92 |
+| V4.1 con i blocchi opzionali 3 e 4, Apache 2.4.72 | 🟢 **0 / 77** |
 | V4 `mod_rewrite`, proxy + backend in Docker, Apache 2.4.72 | 🟢 **0 / 51** |
 | V4 `<If>` globale, 7 tipi di VirtualHost (proxy, rewrite `[P]`, balancer, `Require ip`, `Require all granted`, `AuthMerging Or`, `<If>` proprio) | 🟢 **0 / 51** ciascuno |
 | V4 `<If>` globale + include nel VirtualHost insieme | 🟢 **0 / 51** |
@@ -106,7 +151,8 @@ Dettagli: [docs/18](docs/18-v4-candidate-lab-tests.md), [docs/20](docs/20-global
 | NUL codificato; CR/LF codificati nel percorso | ✅ |
 | Segmenti di soli punti (`/.../`, `..%20`, codificati, backslash): la sonda di precondizione a percorso lungo | ✅ blocco 1b |
 | Token di sessione cookieless + segmenti con punti, in chiaro o codificati (forma CVE-2026-105519) | ✅ blocco 2 (V4.1) |
-| Header di comando `X-C`, `X-Cmd`, `X-NT`, `X-Marker` | ✅ blocco 5 (V4.1) |
+| Qualsiasi percorso che finisce con `..` subito prima di `?`, anche senza token | ✅ blocco 2b (V4.2) |
+| Header di comando `X-C`, `X-Cmd`, `X-NT`, `X-Marker`, `X-Op`, `X-Exe`, `X-Args`, `X-Whoami`, `X-NemesIIS` | ✅ blocco 5 (V4.2) |
 | U+00A0, virgolette Windows-1252 `%93`/`%94` | ⚙️ opzionale, disattivato (più falsi positivi) |
 | Virgolette dritte codificate seguite da spazio | ⚙️ opzionale, disattivato (moduli di ricerca) |
 
@@ -118,7 +164,7 @@ Dettagli: [docs/18](docs/18-v4-candidate-lab-tests.md), [docs/20](docs/20-global
 > - Un file su disco, anche con l'hash giusto, **non dimostra che Apache lo abbia caricato**. Controlla `DUMP_INCLUDES`.
 > - Un `403` **non dimostra che abbia bloccato Apache**. Guarda chi ha risposto (header `Server`) e l'error log (`AH01630`).
 > - Il core di Apache può rispondere **prima**: `%00` nel percorso → `404`, `%u2028` nel percorso → `400`.
-> - Il corpo della richiesta **non viene ispezionato**; le intestazioni solo per i quattro header di comando del blocco 5.
+> - Il corpo della richiesta **non viene ispezionato**; le intestazioni solo per gli header di comando del blocco 5.
 > - Tutto ciò che arriva a IIS **senza passare dal proxy** **non è protetto**.
 
 ## 📚 Documentazione
@@ -144,6 +190,7 @@ I documenti sono in inglese.
 
 | # | Documento |
 |---|---|
+| 23 | ⭐ [Eseguire tutte le verifiche senza salvare script, e il profilo di analisi](docs/23-run-without-download.md) |
 | 21 | ⭐ [Verifica interattiva di compromissione, un passo di sola lettura alla volta](docs/21-interactive-compromise-check.md) |
 | 22 | [Verificare un proxy in produzione e attivare i blocchi opzionali 3 e 4](docs/22-production-verification.md) (in inglese) |
 | 01 | [Ambito, terminologia e standard delle evidenze](docs/01-scope.md) |
@@ -166,6 +213,9 @@ I documenti sono in inglese.
 
 | | Script | Cosa fa |
 |---|---|---|
+| 🐧 | ⭐ [`nemesiis-check.sh`](scripts/linux/nemesiis-check.sh) | Un solo punto di ingresso per tutte le verifiche Linux, da un clone o dalla memoria |
+| 🪟 | ⭐ [`NemesIIS-Check.ps1`](scripts/windows/NemesIIS-Check.ps1) | Tutte le verifiche Windows: riconosce l'ambiente, analizza uno o più server, prova il proxy dall'esterno |
+| 🐧 | [`apache-analyze.sh`](scripts/linux/apache-analyze.sh) | Trova Apache (host o Docker): versione, versione delle regole, nomi serviti, log; scrive il profilo per i test |
 | 🐧 | [`lab-test-nemesiis-rule.py`](scripts/linux/lab-test-nemesiis-rule.py) | Banco di prova: righe di richiesta grezze, HTTP/HTTPS, header Host. Solo loopback salvo `--authorized` |
 | 🐧 | [`apache-log-hunt.sh`](scripts/linux/apache-log-hunt.sh) | Cerca tentativi passati nei log di accesso Apache (anche `.gz`) |
 | 🐧 | [`deploy-nemesiis-filter-docker.sh`](scripts/linux/deploy-nemesiis-filter-docker.sh) | ⚠️ **Modifica la configurazione** con `--apply`. Di default prova a secco; backup, pre-validazione, ripristino automatico, reload, rollback |
@@ -179,7 +229,7 @@ I documenti sono in inglese.
 | 🪟 | [`ReadOnly-MachineKeyInventory.ps1`](scripts/windows/ReadOnly-MachineKeyInventory.ps1) | Conta gli elementi `machineKey` espliciti, senza mai stampare segreti |
 | 🪟 | [`ReadOnly-WebFileTriage.ps1`](scripts/windows/ReadOnly-WebFileTriage.ps1) | Triage mirato dei file web per data |
 
-Tutto è in sola lettura, tranne lo script di distribuzione con `--apply` / `--rollback`. Gli script PowerShell non sono stati eseguiti in laboratorio (nessun host Windows). Nessuno script, da solo, dimostra una compromissione o la sua assenza.
+Tutto è in sola lettura, tranne lo script di distribuzione con `--apply` / `--rollback`. Gli script PowerShell non sono mai stati eseguiti su un vero Windows: `NemesIIS-Check.ps1` è stato provato con PowerShell 7 su un server simulato ([docs/23](docs/23-run-without-download.md)). Nessuno script, da solo, dimostra una compromissione o la sua assenza.
 
 ## ✅ Sette regole pratiche
 
@@ -193,7 +243,7 @@ Tutto è in sola lettura, tranne lo script di distribuzione con `--apply` / `--r
 
 ## 🚦 Cosa resta da fare (da parte tua)
 
-- [ ] Pianificare isolamento, aggiornamento o sostituzione di **Windows Server 2012 / 2012 R2**: la patch non arriverà.
+- [ ] Pianificare isolamento, aggiornamento o sostituzione di **Windows Server 2012 / 2012 R2**: Microsoft non li correggerà. Nel frattempo valutare le micropatch di 0patch.
 - [ ] Limitare l'accesso diretto a IIS al solo proxy e agli host di gestione identificati.
 - [ ] Verificare che **ogni** nome pubblico sulle porte **80 e 443** sia coperto (`httpd -S`, `DUMP_INCLUDES`).
 - [ ] Cercare nei log il periodo **precedente** al filtro.
@@ -207,7 +257,7 @@ Qui non è pubblicato nessun nome reale di organizzazione, hostname, indirizzo I
 
 ## 🔗 Fonti
 
-Microsoft (MSRC, TechCommunity, Learn), Qualys, Datadog Security Labs, Tenable, Field Effect, Sophos X-Ops, Searchlight Cyber e documentazione di Apache HTTP Server: vedi [references/SOURCES.md](references/SOURCES.md). Gli advisory cambiano: ricontrolla prima di agire.
+Microsoft (MSRC, TechCommunity, Learn), Qualys, Datadog Security Labs, Tenable, Field Effect, Sophos X-Ops, Searchlight Cyber, 0patch, Unit 42, watchTowr e documentazione di Apache HTTP Server: vedi [references/SOURCES.md](references/SOURCES.md). Gli advisory cambiano: ricontrolla prima di agire.
 
 ## 📄 Licenza
 

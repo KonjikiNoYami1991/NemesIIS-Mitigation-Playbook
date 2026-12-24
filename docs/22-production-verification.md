@@ -1,6 +1,6 @@
 # Verifying a deployed proxy and enabling the optional blocks
 
-> **Read-only** except where marked. This document follows a deployment of the V4.1 `<If>` rules ([docs/20](20-global-coverage-if.md)) and answers three questions: *are the rules running as published?*, *is every public name protected?*, *can the optional blocks 3 and 4 be enabled safely?*
+> **Read-only** except where marked. This document follows a deployment of the V4.1 or V4.2 `<If>` rules ([docs/20](20-global-coverage-if.md)) and answers three questions: *are the rules running as published?*, *is every public name protected?*, *can the optional blocks 3 and 4 be enabled safely?*
 >
 > The three scripts below print client addresses, host names, paths and query strings from your environment. Read their output locally; never paste it into tickets, chats or repositories ([docs/14](14-privacy-review.md)).
 
@@ -12,6 +12,8 @@
 scripts/linux/proxy-rules-verify.sh --rules /path/to/deployed/rules.conf \
   --container PROXY_CONTAINER --error-log /path/to/error.log --log-tz Europe/Berlin
 ```
+
+[`apache-analyze.sh`](../scripts/linux/apache-analyze.sh) gives a quicker overview first: it finds Apache by itself, reports the rule version and writes a profile with every name for section 2. All these checks can also run without saving a script: [docs/23](23-run-without-download.md).
 
 Use `--httpd "apachectl"` (or the full command) instead of `--container` on a host install.
 
@@ -31,17 +33,19 @@ The script exits with `1` on any failure. Times in Apache's error log are local 
 ```bash
 scripts/linux/external-block-test.sh -f hosts.txt
 scripts/linux/external-block-test.sh --optional 3,4 www.example.com
+scripts/linux/external-block-test.sh --authorized --profile proxy.json          # from apache-analyze.sh
+scripts/linux/external-block-test.sh --filter-version 4.1 www.example.com       # rules older than V4.2
 scripts/linux/external-block-test.sh --scheme http --connect 127.0.0.1:8080 a.example.com   # lab
 ```
 
 | Verdict | Meaning | What to do |
 |---|---|---|
-| OK protected | every required probe got `403`, benign lookalikes did not | nothing |
-| CHECK | at least one probe passed | check that the name really goes through the proxy and the `Include` covers its VirtualHost |
+| PROTECTED | every required probe got `403`, benign lookalikes did not | nothing |
+| NOT PROTECTED | at least one probe passed | check that the name really goes through the proxy and the `Include` covers its VirtualHost |
 | FALSE POSITIVE | a benign lookalike (`"via"`, an en dash) got `403` while the normal page did not | find the rule that matched in the error log (`AH01630`) |
-| restricted access | the normal page itself gets `403`: the site answers `403` to everyone from this client | not a false positive; test from an allowed address if needed |
-| redirect | the normal page redirects and some probe passed | test the final host too |
-| unreachable | no answer | DNS, firewall or the host is down |
+| UNCLEAR | the normal page itself gets `403`: the site answers `403` to everyone from this client | not a false positive; test from an allowed address if needed |
+| REDIRECT | the normal page redirects and some probe passed | test the final host too |
+| NO ANSWER | no answer | DNS, firewall or the host is down |
 
 Lessons from real runs:
 

@@ -8,7 +8,7 @@
 
 [![CVE](https://img.shields.io/badge/CVE-2026--142748-critical?style=for-the-badge&color=b60205)](https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-142748)
 [![CISA KEV](https://img.shields.io/badge/CISA-KEV-b60205?style=for-the-badge)](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)
-![Lab](https://img.shields.io/badge/lab-0%2F51%20bypasses-2ea44f?style=for-the-badge)
+![Lab](https://img.shields.io/badge/lab-0%2F92%20bypasses-2ea44f?style=for-the-badge)
 <br>
 ![Apache](https://img.shields.io/badge/Apache-2.4-d22128?style=flat-square&logo=apache)
 ![IIS](https://img.shields.io/badge/IIS-ASP.NET%204.x-5c2d91?style=flat-square&logo=windows)
@@ -29,7 +29,7 @@
 
 ## 💥 Why this exists
 
-**NemesIIS** (CVE-2026-142748) is an unauthenticated remote code execution in ASP.NET on IIS. It is actively exploited and listed in CISA KEV. Supported Windows versions got a patch. **Windows Server 2012 / 2012 R2 did not**: their extended support ended on October 13, 2026.
+**NemesIIS** (CVE-2026-142748) is an unauthenticated remote code execution in ASP.NET on IIS. It is actively exploited and listed in CISA KEV. Supported Windows versions got a patch. **Windows Server 2012 / 2012 R2 got none from Microsoft**: their extended support ended on October 13, 2026. A third-party micropatch exists (0patch, paid, not tested here): see [docs/17](docs/17-public-guidance-update.md), section 10.
 
 If you still run those servers behind an Apache reverse proxy, the proxy is the one place where you can stop the attack today. This repository is a generic, lab-tested way to do that: the filter, the test harness, the pitfalls and the checklists.
 
@@ -44,6 +44,48 @@ flowchart LR
 ```
 
 The filter looks at the raw request line and blocks the Unicode tricks and encodings the attack depends on: single, double and mixed percent-encoding, `%u` forms, raw UTF-8 bytes, NUL and CR/LF.
+
+## 🚀 Run every check, save nothing
+
+Each block loads one script in memory, checks its SHA-256 and defines a command. Test only hosts you are **authorized** to test, and warn your security team: running a script from memory can raise an alert.
+
+**🐧 Linux / macOS**
+
+```bash
+U=https://raw.githubusercontent.com/KonjikiNoYami1991/NemesIIS-Mitigation-Playbook/main/scripts/linux/nemesiis-check.sh
+S=35c1a21c4a24a3a43a641a779737a4716ae548c2b26c9378b8176dc7bcbfab90
+nemesiis() {
+  local s; s=$(curl -fsSL "$U") || return 2
+  if [ "$(printf '%s\n' "$s" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -d' ' -f1)" = "$S" ]; then
+    bash -c "$s" nemesiis-check.sh "$@"
+  else echo "Different hash: nothing was executed" >&2; return 2; fi
+}
+```
+
+```bash
+nemesiis analyze --profile-out /tmp/proxy.json            # on the proxy: version, rules, names, logs
+nemesiis external www.example.com                         # from outside: one line per host
+nemesiis external --authorized --profile proxy.json       # from outside: every name found by the analysis
+```
+
+**🪟 Windows** (PowerShell 3.0+, as Administrator on a server)
+
+```powershell
+$u='https://raw.githubusercontent.com/KonjikiNoYami1991/NemesIIS-Mitigation-Playbook/main/scripts/windows/NemesIIS-Check.ps1'
+$h='bbcc4fa043bb925e1227b11cddf84f0fb4ba8db8ba09d72f865e35b2e9823ad8'
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
+$b=(New-Object Net.WebClient).DownloadData($u)
+$ok=(([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b)) -replace '-') -eq $h)
+$check=$null; if ($ok) { $check=[scriptblock]::Create([Text.Encoding]::UTF8.GetString($b)) } else { Write-Warning 'Different hash: nothing was executed' }
+```
+
+```powershell
+& $check -ProfileOut C:\Temp\iis.json              # on IIS: recognises the environment, runs what applies
+& $check -ComputerName SRV1,SRV2                   # several servers, nothing copied to them
+& $check -ProfilePath proxy.json -Authorized       # from outside: every name found by the analysis
+```
+
+The analysis writes a profile that the tests accept as input, between Windows and Linux too. All commands, limits and what was tested: [docs/23](docs/23-run-without-download.md).
 
 ## ⚡ Quick start
 
@@ -82,10 +124,13 @@ The full procedure, with backups and rollback, is in [docs/20](docs/20-global-co
 
 ## 🔬 Lab results
 
-Test harness: 51 cases (benign requests, every character family in every encoding, raw bytes).
+Test harness: 92 cases (benign requests, every character family in every encoding, raw bytes).
 
 | Setup | Requests that got through |
 |---|---|
+| **V4.2**, `<If>` and `mod_rewrite` files, HTTP and TLS, Apache 2.4.58 and 2.4.72 | 🟢 **0 / 92** each |
+| No filter (control) | 🔴 54 / 92 |
+| V4.1 with optional blocks 3 and 4, Apache 2.4.72 | 🟢 **0 / 77** |
 | V4 `mod_rewrite`, Docker proxy + backend, Apache 2.4.72 | 🟢 **0 / 51** |
 | V4 global `<If>`, 7 VirtualHost types (proxy, rewrite `[P]`, balancer, `Require ip`, `Require all granted`, `AuthMerging Or`, own `<If>`) | 🟢 **0 / 51** each |
 | V4 global `<If>` + per-VirtualHost include together | 🟢 **0 / 51** |
@@ -106,7 +151,8 @@ Details: [docs/18](docs/18-v4-candidate-lab-tests.md), [docs/20](docs/20-global-
 | Encoded NUL; encoded CR/LF in the path | ✅ |
 | Dot-only path segments (`/.../`, `..%20`, encoded, backslash): the long-path precondition probe | ✅ block 1b |
 | Cookieless-session token + dot segments, raw or encoded (CVE-2026-105519 shape) | ✅ block 2 (V4.1) |
-| Command headers `X-C`, `X-Cmd`, `X-NT`, `X-Marker` | ✅ block 5 (V4.1) |
+| Any path ending in `..` right before `?`, without a token | ✅ block 2b (V4.2) |
+| Command headers `X-C`, `X-Cmd`, `X-NT`, `X-Marker`, `X-Op`, `X-Exe`, `X-Args`, `X-Whoami`, `X-NemesIIS` | ✅ block 5 (V4.2) |
 | U+00A0, Windows-1252 `%93`/`%94` | ⚙️ optional, off (higher false-positive risk) |
 | Encoded straight quote followed by whitespace | ⚙️ optional, off (search forms) |
 
@@ -118,7 +164,7 @@ Details: [docs/18](docs/18-v4-candidate-lab-tests.md), [docs/20](docs/20-global-
 > - A file on disk, even with the right hash, **does not prove Apache loaded it**. Check `DUMP_INCLUDES`.
 > - A `403` **does not prove Apache blocked it**. Check who answered (`Server` header) and the error log (`AH01630`).
 > - Apache core may answer **first**: `%00` in the path → `404`, `%u2028` in the path → `400`.
-> - Request bodies are **not inspected**; headers only for the four command headers of block 5.
+> - Request bodies are **not inspected**; headers only for the command headers of block 5.
 > - Anything that reaches IIS **without the proxy** is **not protected**.
 
 ## 📚 Documentation
@@ -142,6 +188,7 @@ Details: [docs/18](docs/18-v4-candidate-lab-tests.md), [docs/20](docs/20-global-
 
 | # | Document |
 |---|---|
+| 23 | ⭐ [Running every check without saving a script, and the analysis profile](docs/23-run-without-download.md) |
 | 21 | ⭐ [Interactive compromise check, one read-only step at a time](docs/21-interactive-compromise-check.md) |
 | 22 | [Verifying a deployed proxy and enabling optional blocks 3 and 4](docs/22-production-verification.md) |
 | 01 | [Scope, terminology and evidence standards](docs/01-scope.md) |
@@ -164,6 +211,9 @@ Details: [docs/18](docs/18-v4-candidate-lab-tests.md), [docs/20](docs/20-global-
 
 | | Script | What it does |
 |---|---|---|
+| 🐧 | ⭐ [`nemesiis-check.sh`](scripts/linux/nemesiis-check.sh) | One entry point for all the Linux checks, from a clone or from memory |
+| 🪟 | ⭐ [`NemesIIS-Check.ps1`](scripts/windows/NemesIIS-Check.ps1) | All the Windows checks: detects the environment, analyses one or more servers, tests the proxy from outside |
+| 🐧 | [`apache-analyze.sh`](scripts/linux/apache-analyze.sh) | Finds Apache (host or Docker): version, rule version, names served, logs; writes the profile for the tests |
 | 🐧 | [`lab-test-nemesiis-rule.py`](scripts/linux/lab-test-nemesiis-rule.py) | Test harness: raw request lines, HTTP/HTTPS, Host header. Loopback only unless `--authorized` |
 | 🐧 | [`apache-log-hunt.sh`](scripts/linux/apache-log-hunt.sh) | Hunt past attempts in Apache access logs (`.gz` too) |
 | 🐧 | [`deploy-nemesiis-filter-docker.sh`](scripts/linux/deploy-nemesiis-filter-docker.sh) | ⚠️ **Changes config** with `--apply`. Dry run by default; backup, pre-validation, auto-restore, reload, rollback |
@@ -177,7 +227,7 @@ Details: [docs/18](docs/18-v4-candidate-lab-tests.md), [docs/20](docs/20-global-
 | 🪟 | [`ReadOnly-MachineKeyInventory.ps1`](scripts/windows/ReadOnly-MachineKeyInventory.ps1) | Counts explicit `machineKey` elements, never prints secrets |
 | 🪟 | [`ReadOnly-WebFileTriage.ps1`](scripts/windows/ReadOnly-WebFileTriage.ps1) | Scoped web-file triage by date |
 
-Everything is read-only except the deploy script with `--apply` / `--rollback`. The PowerShell scripts were not run in the lab (no Windows host). No script proves compromise or cleanliness on its own.
+Everything is read-only except the deploy script with `--apply` / `--rollback`. The PowerShell scripts were never run on a real Windows host: `NemesIIS-Check.ps1` was tested with PowerShell 7 against a simulated server ([docs/23](docs/23-run-without-download.md)). No script proves compromise or cleanliness on its own.
 
 ## ✅ Seven rules of thumb
 
@@ -191,7 +241,7 @@ Everything is read-only except the deploy script with `--apply` / `--rollback`. 
 
 ## 🚦 Still to do (on your side)
 
-- [ ] Plan isolation, in-place upgrade or replacement of **Windows Server 2012 / 2012 R2**: there will be no patch.
+- [ ] Plan isolation, in-place upgrade or replacement of **Windows Server 2012 / 2012 R2**: Microsoft will not patch them. Meanwhile, evaluate the 0patch micropatches.
 - [ ] Restrict direct access to IIS to the proxy and named management hosts.
 - [ ] Verify **every** public name on ports **80 and 443** is covered (`httpd -S`, `DUMP_INCLUDES`).
 - [ ] Hunt the logs for the period **before** the filter was deployed.
@@ -205,7 +255,7 @@ No real organization, hostname, IP address, identity, application path, machine 
 
 ## 🔗 Sources
 
-Microsoft (MSRC, TechCommunity, Learn), Qualys, Datadog Security Labs, Tenable, Field Effect, Sophos X-Ops, Searchlight Cyber and the Apache HTTP Server documentation: see [references/SOURCES.md](references/SOURCES.md). Advisories change: recheck before acting.
+Microsoft (MSRC, TechCommunity, Learn), Qualys, Datadog Security Labs, Tenable, Field Effect, Sophos X-Ops, Searchlight Cyber, 0patch, Unit 42, watchTowr and the Apache HTTP Server documentation: see [references/SOURCES.md](references/SOURCES.md). Advisories change: recheck before acting.
 
 ## 📄 License
 

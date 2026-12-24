@@ -1,6 +1,6 @@
 # Public guidance update (December 2026) and impact on this playbook
 
-> **EXPERIMENTAL COMPENSATING MITIGATION, NOT A FIX.** This page summarises public sources read on 2026-12-17 (section 9: re-checked on 2026-12-18) and maps them to gaps that a proxy-only mitigation typically leaves. Re-read the sources before acting: advisories are still being revised.
+> **EXPERIMENTAL COMPENSATING MITIGATION, NOT A FIX.** This page summarises public sources read on 2026-12-17 (re-checked on 2026-12-18, section 9, and on 2026-12-24, section 10) and maps them to gaps that a proxy-only mitigation typically leaves. Re-read the sources before acting: advisories are still being revised.
 
 ## 1. Patch status for legacy Windows Server
 
@@ -13,7 +13,7 @@
 | Searchlight Cyber and lab tests cited by Tenable report that 2012-era systems are vulnerable. | Tenable |
 | Windows Server 2012 R2 can be upgraded in place to Windows Server 2025. | Microsoft Learn |
 
-**Impact:** on 2012/2012 R2 the absence of a patch is **structural, not temporary**. Reports should not say "no specific patch was identified" as if one might still arrive; they should say "no fix is available for this platform" and plan isolation, upgrade or replacement. "Not listed" for CVE-2026-105519 on 2012 R2 means *no fix listed*, not *not affected*.
+**Impact:** on 2012/2012 R2 the absence of a patch is **structural, not temporary**. Reports should not say "no specific patch was identified" as if one might still arrive; they should say "no Microsoft fix is available for this platform" (third-party micropatches: section 10) and plan isolation, upgrade or replacement. "Not listed" for CVE-2026-105519 on 2012 R2 means *no fix listed*, not *not affected*.
 
 ## 2. Microsoft interim controls not covered by a proxy filter
 
@@ -115,6 +115,35 @@ Field Effect lists more task, service and Run-key names; they were not read verb
 
 **Impact on the playbook:** the proxy filter does not address IIS2Bleed or the reboot gap on patchable hosts. On Windows Server 2012/2012 R2 nothing has changed: no fix is listed, isolation, upgrade or replacement remain the only real remediation.
 
+## 10. Update 2026-12-24
+
+Sources re-read on 2026-12-24. The MSRC advisory was read in a browser this time.
+
+| Topic | Fact | Source |
+|---|---|---|
+| **Third-party patch for 2012 / 2012 R2** | 0patch (ACROS Security) published micropatches for **both** CVEs, for fully updated Windows Server 2012 and 2012 R2 with or without ESU: December 10 for CVE-2026-142748, December 12 for CVE-2026-105519. They need the 0patch agent and a PRO or Enterprise account (a free trial exists) and apply without a restart. For CVE-2026-142748 the patch does not change .NET: it refuses malicious requests inside IIS (`nativerd.dll`), with `400` or `500` answers and event 1309. **It is not a Microsoft fix**, 0patch warns that it may break legitimate functions, and it was **not tested here**. | 0patch (both posts) |
+| Microsoft fix for 2012 / 2012 R2 | Still none: neither version is mentioned in the part of the MSRC table that was read, and secondary sources confirm it. | MSRC, nemesiis.org |
+| MSRC revision of December 23 | The December updates were **not being offered to Hyper-V systems**; Microsoft corrected the offering. Check that patchable virtual machines really received them. | MSRC |
+| Fixed `System.Web.dll` builds | 4.8.1: `4.8.9366.0` (Windows 11 26H2: `4.8.10011.0`); 4.8: `4.8.4813.0`; 4.6.2 to 4.7.2: `4.7.4152.0`; 3.5: `2.0.50727.9192`, but `.9077` on Server 2019 / Windows 10 1809 and `.8990` on Server 2016 / Windows 10 1607. `NemesIIS-Check.ps1` compares them. | MSRC, watchTowr, nemesiis.org |
+| CVE-2026-105519 root cause | The IIS URL cleaner (`iisutil.dll`) splits path and query string in the wrong place when the path ends in `/..` before the first `?`. Microsoft's WAF expression also asks for a cookieless token. **V4.2 block 2b** covers the shape without the token. | 0patch, Microsoft TechCommunity (updated December 22) |
+| Field Effect Update 13 (December 22) | First request that tries to download and run a second-stage executable (`win.exe`); scanning and exploitation come from separate infrastructure. | Field Effect |
+| Compromise without files | Loaders that run only inside `w3wp.exe`; recycling the application pool removes them, but not web shells or tasks. The "Sorry" ransomware task deletes itself after each run. | Field Effect, Unit 42 |
+| Apache | 2.4.72 is still the latest release. CVE-2026-137827 needs HTTP/2 **and** reverse DNS lookups (`Require host`, `HostnameLookups On`). A Canadian advisory says "2.4.72 and earlier": Apache's own page says 2.4.17 to 2.4.71. | Apache, Cyber Centre (as quoted by ZeroHour) |
+
+### Indicators added to the scripts
+
+- request headers `X-Op`, `X-Exe`, `X-Args`, `X-Whoami`, `X-NemesIIS`: denied by V4.2 block 5. `X-P`, `X-Rid`, `X-Proof`, `X-Out` and `X-Correlation-ID` were reported too but are **not** denied: the names are generic;
+- user agents `Mozilla/5.0 (NemesIIS)` and `NemesIIS-Audit/1.0`;
+- web shell names `default_jsbg.ashx`, `w` + 8 hexadecimal characters + `.aspx`, `win_upd.aspx`, `sh.aspx`; short name `web~1.con` in requests;
+- scheduled tasks `npp_<number>`, `WinComponent*`, `WinUpdate*`, `WinWatchdog*`, `WinDefUpd`, `WinDefUpdBoot`, `SysSh2`, anything under `\Microsoft\Windows\DeviceHealth\`; services `zc` + 14 or more digits; Run value `WinComponent`;
+- files: `Temp\svc.exe`, `Temp\p.ps1`, `Temp\H_<hex>`, `ProgramData\pwsh.exe`, `ProgramData\DeviceHealth_*`, `ProgramData\.k-*`, `Public\AGHelper_x64.exe`, `SystemTemp\nemesis_url`, `zcj_sam.hiv` / `zcj_sys.hiv`; ransom extensions `.sorry`, `.rox`.
+
+IP addresses, domains and hashes change daily and are not copied: use the Sophos CSV and the vendor pages.
+
+### Not verified
+
+The Field Effect, Microsoft, Unit 42 and 0patch pages were read through an automated reader that summarises them. The indicator names above come from those summaries: check the original page before acting on a single match.
+
 ## Sources
 
 - [Microsoft TechCommunity: NemesIIS upgrade guidance and Azure WAF mitigations](https://techcommunity.microsoft.com/blog/azurenetworksecurityblog/addressing-nemesiis-cve-2026-142748-upgrade-guidance-and-azure-waf-mitigations/4580359)
@@ -127,3 +156,12 @@ Field Effect lists more task, service and Run-key names; they were not read verb
 - [Field Effect: mass exploitation of NemesIIS](https://fieldeffect.com/blog/mass-exploitation-nemesiis-cve-2026-142748)
 - [Microsoft TechCommunity: CVE-2026-105519 upgrade guidance and Azure WAF mitigations](https://techcommunity.microsoft.com/blog/azurenetworksecurityblog/addressing-cve-2026-105519-upgrade-guidance-and-azure-waf-mitigations/4581166)
 - [Sophos IoC list (GitHub)](https://github.com/sophoslabs/IoCs/blob/master/NemesIIS_IOCs_Dec2026.csv)
+- [MSRC: CVE-2026-142748](https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-142748)
+- [0patch: micropatches for CVE-2026-142748](https://0patch.com/blog/micropatches-released-for-nemesiis-net-framework-remote-code-execution-vulnerabil)
+- [0patch: micropatches for CVE-2026-105519](https://0patch.com/blog/micropatches-released-for-microsoft-internet-information-services-rce-vulnerabili)
+- [Microsoft Security Blog: exploitation, mitigation and Defender guidance](https://www.microsoft.com/en-us/security/blog/2026/12/11/critical-asp-net-iis-vulnerabilities-exploitation-mitigation-microsoft-defender-guidance/)
+- [Unit 42: NemesIIS](https://unit42.paloaltonetworks.com/nemesiis-cve-2026-142748/)
+- [watchTowr: NemesIIS FAQ](https://watchtowr.com/intelligence/nemesiis-microsoft-iis-cve-2026-142748-faq/)
+- [nemesiis.org: fixed builds](https://nemesiis.org/)
+- [Apache HTTP Server 2.4 vulnerabilities](https://httpd.apache.org/security/vulnerabilities_24.html)
+- [ZeroHour: Canadian Cyber Centre advisory AV26-1255](https://zerohour.day/item/dca6835cf0b6ff9ece2eb44af771544c8c069991)

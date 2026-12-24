@@ -1,5 +1,7 @@
 # V4 candidate: lab test record
 
+> Later versions, TLS and HTTP/2: see [docs/20](20-global-coverage-if.md) (V4.1 and V4.2 sections).
+
 > **Lab results only.** Disposable Apache instances, no real application and no real traffic. These results say nothing about false positives in real applications or about protection against the actual exploit.
 
 ## Run 1: local Apache 2.4.58, no backend (41 cases)

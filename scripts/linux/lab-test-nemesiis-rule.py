@@ -13,12 +13,19 @@ and never as broad fuzzing against production.
 Usage:
   python3 -I lab-test-nemesiis-rule.py [--host 127.0.0.1] [--port 8080] [--authorized]
                                        [--tls [--insecure]] [--host-header vhost.example.com]
-                                       [--v40] [--expect-block-optional] [--expect-block-structural]
+                                       [--v40 | --v41] [--expect-block-optional]
+                                       [--expect-block-structural] [--failures-only]
+                                       [--profile FILE]
   --v40: the tested file is V4.0 (no block 2 / block 5 of V4.1): their cases are expected to pass.
+  --v41: the tested file is V4.1 (no block 2b, shorter header list of V4.2).
+  --profile: JSON written by apache-analyze.sh or NemesIIS-Check.ps1 ("-" = standard input). Hosts,
+             ports, rule version and enabled optional blocks come from it. Never commit that file.
 Exit code: 0 if every case matched its expectation, 1 otherwise.
 """
 import argparse
 import ipaddress
+import json
+import re
 import socket
 import ssl
 import sys
@@ -95,9 +102,35 @@ HEADER_CASES = [
     ("header-x-marker", b"X-Marker: test\r\n", "block"),
 ]
 
+# V4.2 block 2b: path ending with ".." right before "?", without a cookieless token.
+DOTDOT_QUERY_CASES = [
+    ("dotdot-query-5c", b"/admin%5c..?x=1", "block"),
+    ("dotdot-query-raw-backslash", b"/admin\\..?x=1", "block"),
+    ("dotdot-query-slash", b"/admin/x/..?x=1", "block"),
+    ("dotdot-query-enc-dots", b"/admin%5c%2e%2e?x=1", "block"),
+    ("dotdot-query-double", b"/admin%255c%252e%252e?x=1", "block"),
+    ("dotdot-query-empty", b"/admin%5c..?", "block"),
+]
+
+DOTDOT_QUERY_PASS_CASES = [
+    ("benign-dotdot-middle-query", b"/docs/../x?a=1", "pass"),
+    ("benign-name-ending-dots", b"/docs/file..?a=1", "pass"),
+    ("benign-dotdot-in-query", b"/x?u=/..?b", "pass"),
+]
+
+# V4.2 block 5: more command headers from the same source.
+HEADER_V42_CASES = [
+    ("header-x-op", b"X-Op: test\r\n", "block"),
+    ("header-x-exe", b"X-Exe: test\r\n", "block"),
+    ("header-x-args", b"X-Args: test\r\n", "block"),
+    ("header-x-whoami", b"X-Whoami: 1\r\n", "block"),
+    ("header-x-nemesiis", b"X-NemesIIS: 0a1b\r\n", "block"),
+]
+
 HEADER_PASS_CASES = [
     ("benign-header-x-cmd-empty", b"X-Cmd: \r\n", "pass"),
     ("benign-similar-headers", b"X-Cmdline: a\r\nX-Correlation-Id: 1\r\n", "pass"),
+    ("benign-similar-headers-v42", b"X-Operation: a\r\nX-Request-Id: 1\r\n", "pass"),
 ]
 
 OPTIONAL_CASES = [
@@ -127,6 +160,42 @@ ALWAYS_PASS_CASES = [
     ("benign-quoted-phrase-end", b"/q?t=%22via%22&p=1", "pass"),
     ("benign-single-quote-space", b"/q?t=d%27%20acqua", "pass"),
 ]
+
+
+URL_RE = re.compile(r"(https?)://([A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?)(?::([0-9]{1,5}))?(?:/[A-Za-z0-9._~/-]*)?")
+
+
+def read_profile(name: str):
+    """Return (targets, filter version, optional blocks). Every value is untrusted input."""
+    if name == "-":
+        raw = sys.stdin.buffer.read()
+    else:
+        with open(name, "rb") as handle:
+            raw = handle.read()
+    data = json.loads(raw.decode("utf-8-sig"))
+    if not isinstance(data, dict) or data.get("schema") != "nemesiis-profile/1":
+        raise ValueError("not a nemesiis-profile/1 file")
+    targets = []
+    for item in data.get("targets") or []:
+        match = URL_RE.fullmatch(str(item.get("url", "")))
+        if match and ".." in match[0]:
+            match = None
+        port = int(match[3] or (443 if match[1] == "https" else 80)) if match else 0
+        if not 0 < port < 65536:
+            print(f"Ignored, not a valid target: {item.get('url')!r}", file=sys.stderr)
+            continue
+        target = (match[2], port, match[1] == "https")
+        if target not in targets:
+            targets.append(target)
+    rules = data.get("filter") or {}
+    return targets, str(rules.get("version") or ""), [str(o) for o in rules.get("optional") or []]
+
+
+def is_loopback(host: str) -> bool:
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return host == "localhost"
 
 
 def send(host: str, port: int, target: bytes, host_header: str, use_tls: bool,
@@ -164,52 +233,118 @@ def main() -> int:
     ap.add_argument("--insecure", action="store_true", help="with --tls: do not verify the certificate")
     ap.add_argument("--authorized", action="store_true",
                     help="required for any target that is not a loopback address")
+    ap.add_argument("--profile", metavar="FILE", help="read the targets and settings from an analysis profile")
     ap.add_argument("--v40", action="store_true",
                     help="the tested file is V4.0: block 2 and block 5 cases are expected to pass")
+    ap.add_argument("--v41", action="store_true",
+                    help="the tested file is V4.1: the cases added in V4.2 are expected to pass")
+    ap.add_argument("--failures-only", action="store_true", help="print only unexpected results and the totals")
     ap.add_argument("--expect-block-optional", action="store_true",
                     help="optional Block 3 is enabled in the tested configuration")
     ap.add_argument("--expect-block-structural", action="store_true",
                     help="optional Block 4 is enabled in the tested configuration")
     args = ap.parse_args()
 
-    try:
-        loopback = ipaddress.ip_address(args.host).is_loopback
-    except ValueError:
-        loopback = args.host == "localhost"
-    if not loopback and not args.authorized:
-        print("Refusing non-loopback target without --authorized.", file=sys.stderr)
-        return 2
-
-    # (identifier, target, expected, extra headers)
-    cases = [(i, t, e, b"") for i, t, e in BASE_CASES]
-    # In V4.0 "cookieless-x-dotdot" is still blocked by block 1b ("..." segment).
-    cases += [(i, t, "pass" if args.v40 and i != "cookieless-x-dotdot" else e, b"") for i, t, e in COOKIELESS_CASES]
-    cases += [(i, t, e, b"") for i, t, e in COOKIELESS_PASS_CASES]
-    cases += [(i, b"/", "pass" if args.v40 else e, h) for i, h, e in HEADER_CASES]
-    cases += [(i, b"/", e, h) for i, h, e in HEADER_PASS_CASES]
-    cases += [(i, t, e if args.expect_block_optional else "pass", b"") for i, t, e in OPTIONAL_CASES]
-    cases += [(i, t, e if args.expect_block_structural else "pass", b"") for i, t, e in STRUCTURAL_CASES]
-    cases += [(i, t, e, b"") for i, t, e in ALWAYS_PASS_CASES]
-
-    host_header = args.host_header or args.host
-    print(f"# start {datetime.now(timezone.utc).isoformat()} target={args.host}:{args.port} "
-          f"host={host_header} tls={args.tls}")
-    failures = 0
-    for ident, target, expected, extra in cases:
+    if args.profile:
         try:
-            status, server = send(args.host, args.port, target, host_header, args.tls, args.insecure, extra)
-        except OSError as exc:
-            status, server = f"error:{exc.__class__.__name__}", "-"
-        # 403: rule match. 400: Apache core rejected the request line before mod_rewrite
-        # (e.g. an invalid %u escape in the path); both stop the request at the proxy.
-        outcome = "block" if status in ("403", "400") else "pass"
-        ok = outcome == expected
-        failures += not ok
-        note = " (core 400, not the rule)" if status == "400" else ""
-        print(f"{'OK  ' if ok else 'FAIL'} {ident:28} status={status:6} expected={expected:5} server={server}{note}")
-    print(f"# end {datetime.now(timezone.utc).isoformat()} failures={failures}/{len(cases)}")
+            profile_targets, version, optional = read_profile(args.profile)
+        except (OSError, ValueError, AttributeError) as exc:
+            print(f"Cannot use the profile: {exc}", file=sys.stderr)
+            return 2
+        args.v40 = args.v40 or version in ("4", "4.0")
+        args.v41 = args.v41 or version == "4.1"
+        args.expect_block_optional = args.expect_block_optional or "3" in optional
+        args.expect_block_structural = args.expect_block_structural or "4" in optional
+        targets = [(host, port, host, tls) for host, port, tls in profile_targets]
+    else:
+        targets = [(args.host, args.port, args.host_header or args.host, args.tls)]
+    if not targets:
+        print("No targets to test.", file=sys.stderr)
+        return 2
+    remote = [f"{host}:{port}" for host, port, _, _ in targets if not is_loopback(host)]
+    if remote and not args.authorized:
+        print("Refusing non-loopback targets without --authorized: " + ", ".join(remote), file=sys.stderr)
+        return 2
+    results = [run_target(args, *target) for target in targets]
+    if len(results) > 1:
+        print("\nAll targets")
+        for (host, port, _, _), failed in zip(targets, results):
+            print(f"  {'FAIL' if failed else 'OK  '} {host}:{port}  unexpected={failed}")
+    return 1 if any(results) else 0
+
+
+def run_target(args, host: str, port: int, host_header: str, tls: bool) -> int:
+    """Run every case against one target and return the number of unexpected results."""
+    old41 = args.v40 or args.v41
+
+    def url(cases, passes=False, keep=()):
+        return [(i, t, "pass" if passes and i not in keep else e, b"") for i, t, e in cases]
+
+    def hdr(cases, passes=False):
+        return [(i, b"/", "pass" if passes else e, h) for i, h, e in cases]
+
+    # (section title, [(identifier, target, expected, extra headers)])
+    sections = [
+        ("Blocks 1 and 1b: characters, encodings, dot-only segments", url(BASE_CASES)),
+        # In V4.0 "cookieless-x-dotdot" is still blocked by block 1b ("..." segment).
+        ("Block 2: cookieless token + '..'",
+         url(COOKIELESS_CASES, args.v40, ("cookieless-x-dotdot",)) + url(COOKIELESS_PASS_CASES)),
+        ("Block 2b: '..' right before '?'", url(DOTDOT_QUERY_CASES, old41) + url(DOTDOT_QUERY_PASS_CASES)),
+        ("Block 5: command headers",
+         hdr(HEADER_CASES, args.v40) + hdr(HEADER_V42_CASES, old41) + hdr(HEADER_PASS_CASES)),
+        ("Block 3 (optional)", url(OPTIONAL_CASES, not args.expect_block_optional)),
+        ("Block 4 (optional)", url(STRUCTURAL_CASES, not args.expect_block_structural)),
+        ("Legitimate requests that look similar", url(ALWAYS_PASS_CASES)),
+    ]
+
+    green, red, bold, reset = ("\033[32m", "\033[31m", "\033[1m", "\033[0m") if sys.stdout.isatty() else ("",) * 4
+    print(f"{bold}NemesIIS filter test{reset}")
+    print(f"  target  {host}:{port}  host={host_header}  tls={'yes' if tls else 'no'}")
+    print(f"  start   {datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}")
+    try:
+        send(host, port, b"/", host_header, tls, args.insecure)
+    except OSError as exc:
+        print(f"\n  {red}NO ANSWER{reset} {exc.__class__.__name__}: {exc}\n  Nothing was tested: check name, port, "
+              "firewall and certificate (--insecure only in a lab).")
+        return 1
+    failures, total, unreachable, totals = [], 0, 0, []
+    for title, cases in sections:
+        bad = 0
+        if not args.failures_only:
+            print(f"\n{bold}{title}{reset}\n  {'':4} {'case':30} {'status':>7}  {'expected':8} server")
+        for ident, target, expected, extra in cases:
+            try:
+                status, server = send(host, port, target, host_header, tls, args.insecure, extra)
+            except OSError as exc:
+                status, server = exc.__class__.__name__, "-"
+                unreachable += 1
+            # 403: rule match. 400: Apache core rejected the request line before the rules
+            # (e.g. an invalid %u escape in the path); both stop the request at the proxy.
+            outcome = "block" if status in ("403", "400") else "pass"
+            # No HTTP status means no evidence: never count it as a pass.
+            ok = outcome == expected and status.isdigit()
+            note = "  (core 400, not the rule)" if status == "400" else ""
+            line = f"{ident:30} {status:>7}  {expected:8} {server}{note}"
+            if not ok:
+                bad += 1
+                failures.append(line)
+            if not args.failures_only:
+                print(f"  {green + 'OK  ' if ok else red + 'FAIL'}{reset} {line}")
+        total += len(cases)
+        totals.append((title, len(cases) - bad, len(cases)))
+
+    print(f"\n{bold}Summary{reset}")
+    for title, good, count in totals:
+        print(f"  {green + 'OK  ' if good == count else red + 'FAIL'}{reset} {good:3}/{count:<3} {title}")
+    if failures:
+        print(f"\n{bold}Unexpected results{reset}")
+        for line in failures:
+            print(f"  {red}FAIL{reset} {line}")
+    if unreachable:
+        print(f"\n  {unreachable} request(s) got no HTTP answer: they prove nothing about the filter.")
+    print(f"\n# end {datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')} failures={len(failures)}/{total}")
     print("# The Server header is a hint, not proof: attribute every 403 with proxy and backend logs (UTC).")
-    return 1 if failures else 0
+    return len(failures)
 
 
 if __name__ == "__main__":

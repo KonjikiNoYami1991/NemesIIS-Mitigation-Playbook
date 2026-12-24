@@ -1,5 +1,6 @@
 # Read-only retrospective hunt in IIS W3C logs for NemesIIS-related request patterns.
 # Usage: .\ReadOnly-IISLogHunt.ps1 -LogRoot 'C:\inetpub\logs\LogFiles\W3SVC1' -Since 'YYYY-MM-DD'
+# For automatic detection of sites, logs and checks use NemesIIS-Check.ps1.
 # REVIEW BEFORE USE. A match is an ATTEMPT CANDIDATE, not proof of code execution.
 # IIS logs only the fields enabled in the W3C configuration: cs-uri-stem and cs-uri-query
 # are required; request headers are not logged by default. Never commit the output.
@@ -17,10 +18,13 @@ $patterns = [ordered]@{
   percent_u         = '%(25)?u(0085|1680|200[0-9ab]|201[cd]|202[89f]|205f|3000|ff0[29c]|ff1[0-9])'
   cookieless_token  = '/\([A-Z]\([^)\s]*\)\)/'
   cookieless_dotdot = '/\([A-Z]\([^)\s]*\)\)/\S*(/\.{2,}(/|\s)|\.{2,}(%20|\+)/)'
+  dotdot_query      = '(/|\\|%(25)?5c)(\.|%(25)?2e){2}\s(?!-\s)'
   winsxs_aspx       = 'winsxs\S*\.aspx'
+  short_name_config = 'web~1\.con'
+  webshell_name     = '/(default_jsbg\.ashx|win_upd\.aspx|sh\.aspx|w[0-9a-f]{8}\.aspx)\b'
   dot_only_segment  = '/(\.|%(25)?2e|%(25)?20){3,}(/|\s|\?)'
   substatus_404_11  = '\s404\s11\s'
-  ua_nemesiis_go    = 'nemesiis-go'   # needs the cs(User-Agent) field enabled
+  scanner_agent     = 'nemesiis-go|\(NemesIIS\)|NemesIIS-Audit'   # needs the cs(User-Agent) field enabled
 }
 $files = Get-ChildItem -LiteralPath $LogRoot -Filter '*.log' -File -ErrorAction Continue | Where-Object { $_.LastWriteTime -ge $Since }
 Write-Output "Log files in scope: $($files.Count)"

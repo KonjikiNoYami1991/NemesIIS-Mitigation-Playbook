@@ -6,6 +6,8 @@
 
 This check is meant for a host that has been **targeted** (NemesIIS probes or payloads in the logs) and where you need to decide whether anything **ran**. It complements the scripts in [`scripts/windows`](../scripts/windows) with a guided, step-by-step order. Most steps can be done on several hosts in parallel.
 
+[`NemesIIS-Check.ps1`](../scripts/windows/NemesIIS-Check.ps1) automates a first pass of steps 1-5, 7-10 and 13a and tells you which steps deserve attention ([docs/23](23-run-without-download.md)).
+
 Never paste output that contains secrets (passwords in batch files, connection strings, keys) into tickets, chats or repositories. If you find one, the finding is "credential in clear text": rotate it, do not copy it.
 
 ## Step 0: time window

@@ -98,7 +98,7 @@ Both blocks are **on by default** in V4.1, in the `<If>` file and in the mod_rew
 
 ### Lab: Apache 2.4.72, reverse proxy + backend
 
-Two VirtualHosts, one with `ProxyPass`, one with `RewriteRule ^/(.*) http://backend/$1 [P,L]`; one VirtualHost covered only by the global `<If>` include, one with the include also inside it. Harness: `scripts/linux/lab-test-nemesiis-rule.py` (67 cases, V4.1 is the default; `--v40` for the previous file).
+Two VirtualHosts, one with `ProxyPass`, one with `RewriteRule ^/(.*) http://backend/$1 [P,L]`; one VirtualHost covered only by the global `<If>` include, one with the include also inside it. Harness: `scripts/linux/lab-test-nemesiis-rule.py` (67 cases at the time; today use `--v41` for V4.1 and `--v40` for V4.0).
 
 | Configuration | Unexpected outcomes |
 |---|---|
@@ -125,6 +125,27 @@ Not tested: an IIS backend, TLS, HTTP/2.
 - **Test from outside the network**, not from the proxy host: requests sent to `127.0.0.1` bypass firewalls, NAT and IP restrictions. For each public name, a benign request, a block 2 test path (for example `/(X(1))%5Cadmin%5C..?x=1`) and a request with `X-Cmd: test` on a path other than `/`.
 - **Redirects run before access checks.** A VirtualHost or path that only redirects (`Redirect`, `RewriteRule [R]`) answers `301`/`302` before the `<If>` denial; it forwards nothing to IIS.
 - **Check who answers.** A name whose public DNS points to another server (different `Server` header) is not covered by the proxy at all.
+
+## V4.2: block 2b and a longer header list
+
+**Block 2b** denies a path whose **last** segment is `..` right before `?`, with raw or encoded separators and dots. Block 2 needs a cookieless token, as in Microsoft's rule; 0patch's analysis of CVE-2026-105519 puts the bug in how IIS cleans any path that ends in `/..` before the first `?` ([docs/17](17-public-guidance-update.md), section 10). The token may still be necessary to exploit it: block 2b is a precaution. Browsers resolve `..` before sending, so real traffic should not match; `apache-log-hunt.sh` counts it as `dotdot_query`.
+
+**Block 5** also denies `X-Op`, `X-Exe`, `X-Args`, `X-Whoami` and `X-NemesIIS`. Before deploying, check that no application uses these names.
+
+### Lab: Apache 2.4.58 and 2.4.72, reverse proxy + backend, 92 cases
+
+| Configuration | Unexpected outcomes |
+|---|---|
+| `<If>` file: `ProxyPass`, `ProxyPass nocanon`, `RewriteRule [P]` | 0 / 92 each |
+| `mod_rewrite` file: `ProxyPass nocanon`, `RewriteRule [P]` | 0 / 92 each |
+| both files, blocks 3 and 4 enabled | 0 / 92 each |
+| both files over TLS | 0 / 92 each |
+| V4.1 files with `--v41` | 0 / 92 each |
+| no filter (control) | 54 / 92 |
+
+Over **HTTP/2** and with **POST** requests, one probe per block (1, 1b, 2, 2b; 5 on HTTP/2 only) got `403` with both files, and `/ok?q=1` passed. Without the filter, `/admin%5C..?x=1` reached the backend unchanged.
+
+Not tested: an IIS backend.
 
 ## Optional blocks 3 and 4 in `<If>` form
 
