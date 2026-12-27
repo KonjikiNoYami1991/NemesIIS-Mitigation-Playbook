@@ -37,8 +37,8 @@ my @p = (
   ["winsxs_aspx",       "attack path",         qr{winsxs[^\s"]*\.aspx}i],
   ["short_name_config", "attack path",         qr{web~1\.con}i],
   ["webshell_name",     "published name",      qr{/(default_jsbg\.ashx|win_upd\.aspx|sh\.aspx|w[0-9a-f]{8}\.aspx)\b}i],
-  # User agents reported by Field Effect (the log format must record User-Agent, e.g. combined):
-  ["scanner_agent",     "published name",      qr{nemesiis-go|\(NemesIIS\)|NemesIIS-Audit}i],
+  # User agents reported by Field Effect and SecurityScorecard (the log format must record User-Agent, e.g. combined):
+  ["scanner_agent",     "published name",      qr{nemesiis-(go|scan|cve|local-guard|audit)|\(NemesIIS\)}i],
 );
 my $summary = $ENV{SUMMARY}; my (%sum, %pass); my $unread = 0;
 my ($B,$Y,$G,$N) = -t STDOUT ? ("\e[1m","\e[33m","\e[32m","\e[0m") : ("") x 4;

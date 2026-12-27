@@ -1,37 +1,49 @@
 <div align="center">
 
-# 🛡️ NemesIIS Mitigation Playbook
+<img src="assets/banner.svg" alt="NemesIIS Mitigation Playbook: le richieste normali arrivano a IIS, quelle con forme d'attacco vengono fermate dal filtro Apache con un 403" width="100%">
 
-### Tenere in vita IIS legacy dietro Apache mentre CVE-2026-142748 circola
+# Microsoft non correggerà il tuo vecchio IIS.<br>L'Apache che ha davanti può ancora dire di no.
 
-**Filtro Apache provato in laboratorio · un solo include copre tutti i VirtualHost · script di triage in sola lettura · regole oneste sulle evidenze**
-
-[![CVE](https://img.shields.io/badge/CVE-2026--142748-critical?style=for-the-badge&color=b60205)](https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-142748)
+[![CVE-2026-142748](https://img.shields.io/badge/CVE-2026--142748-b60205?style=for-the-badge)](https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-142748)
 [![CISA KEV](https://img.shields.io/badge/CISA-KEV-b60205?style=for-the-badge)](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)
-![Lab](https://img.shields.io/badge/lab-0%2F120%20aggiramenti-2ea44f?style=for-the-badge)
+![V4.3.1](https://img.shields.io/badge/filtro-V4.3.1-2ea44f?style=for-the-badge)
 <br>
-![Apache](https://img.shields.io/badge/Apache-2.4-d22128?style=flat-square&logo=apache)
-![IIS](https://img.shields.io/badge/IIS-ASP.NET%204.x-5c2d91?style=flat-square&logo=windows)
-![Docker](https://img.shields.io/badge/Docker-pronto-2496ed?style=flat-square&logo=docker&logoColor=white)
+![Apache 2.4](https://img.shields.io/badge/Apache-2.4-d22128?style=flat-square&logo=apache)
+![IIS](https://img.shields.io/badge/IIS-ASP.NET%204.x-5c2d91?style=flat-square)
+![Docker](https://img.shields.io/badge/Docker-guida-2496ed?style=flat-square&logo=docker&logoColor=white)
 ![Status](https://img.shields.io/badge/stato-sperimentale-orange?style=flat-square)
-[![License: MIT](https://img.shields.io/badge/licenza-MIT-blue?style=flat-square)](LICENSE)
+[![MIT](https://img.shields.io/badge/licenza-MIT-blue?style=flat-square)](LICENSE)
 
 [🇬🇧 English](README.md) · 🇮🇹 **Italiano**
 
-[Avvio rapido](#-avvio-rapido) · [Il filtro](#-il-filtro) · [Test](#-risultati-in-laboratorio) · [Documentazione](#-documentazione) · [Script](#-script)
+[Da dove iniziare](#-da-dove-iniziare) · [Avvio rapido](#-avvio-rapido) · [Il filtro](#-il-filtro) · [Test](#-risultati-in-laboratorio) · [Documentazione](#-documentazione) · [Script](#-script)
 
 </div>
 
+**NemesIIS** (CVE-2026-142748) permette a chiunque di eseguire codice su un server IIS con ASP.NET, senza password. È sfruttata attivamente, anche da un worm che si diffonde da solo. Microsoft ha corretto le versioni di Windows supportate; **Windows Server 2012 e 2012 R2 non hanno avuto nulla**, perché il supporto esteso è finito il 13 ottobre 2026.
+
+Se uno di quei server lavora ancora dietro il tuo reverse proxy Apache, qui trovi:
+
+- 🧱 **un solo file di filtro, un solo `Include`**, che copre tutti i VirtualHost;
+- 🔬 **120 casi di laboratorio** che puoi ripetere sul tuo Apache di prova;
+- 🕵️ **controlli in sola lettura** per il proxy, per IIS e per i log, che girano senza salvare script;
+- 🤖 **istruzioni per gli assistenti AI**, così il tuo può guidarti un passo alla volta.
+
 > [!WARNING]
-> **È un controllo compensativo, non una correzione.** Niente qui è una patch del produttore o una garanzia. Prova ogni regola e comando in un ambiente non di produzione. Preferisci sempre gli aggiornamenti ufficiali e le piattaforme supportate.
+> **È un controllo compensativo, non una correzione.** Ti fa guadagnare tempo mentre aggiorni, isoli o sostituisci il server. Niente qui è una patch del produttore o una garanzia: prova tutto prima fuori dalla produzione.
 
 ---
 
-## 💥 Perché esiste
+## 🎯 Da dove iniziare
 
-**NemesIIS** (CVE-2026-142748) è un'esecuzione remota di codice senza autenticazione in ASP.NET su IIS. È sfruttata attivamente ed è nel catalogo CISA KEV. Le versioni di Windows supportate hanno ricevuto la patch. **Windows Server 2012 / 2012 R2 da Microsoft non hanno avuto nulla**: il supporto esteso è finito il 13 ottobre 2026. Esiste una micropatch di terze parti, anche per 2008 R2 (0patch, a pagamento, non provata qui); si installa su Windows, non sul proxy: vedi [docs/17](docs/17-public-guidance-update.md), sezione 10.
-
-Se quei server stanno ancora dietro un reverse proxy Apache, il proxy è l'unico punto in cui fermare l'attacco oggi. Questo repository raccoglie un modo generico, provato in laboratorio, per farlo: il filtro, il banco di prova, le trappole e le checklist.
+| Vuoi | Vai a | Modifica qualcosa? |
+|---|---|---|
+| 🔎 Sapere se sei esposto | [Tutte le verifiche, senza salvare nulla](#-tutte-le-verifiche-senza-salvare-nulla) | No |
+| 🧱 Installare il filtro | [Avvio rapido](#-avvio-rapido), poi [docs/20](docs/20-global-coverage-if.md) o [Docker](docs/19-docker-deployment.md) | Sì, sul proxy |
+| 🔄 Aggiornare una versione precedente | [`AGENTS.md`](AGENTS.md), percorso C: conserva regole locali e blocchi opzionali | Sì, sul proxy |
+| ✅ Verificare cosa è in funzione | [docs/22](docs/22-production-verification.md) | No |
+| 🚨 Capire se ti hanno attaccato | [docs/21](docs/21-interactive-compromise-check.md), un passo di sola lettura alla volta | No |
+| 🩹 Leggere delle patch, anche per 2012 e 2008 R2 | [docs/17](docs/17-public-guidance-update.md), sezioni 10 e 11 | No |
 
 ## 🧭 Come funziona
 
@@ -45,6 +57,9 @@ flowchart LR
 
 Il filtro guarda la riga di richiesta grezza e blocca i trucchi Unicode e le codifiche su cui si basa l'attacco: percent-encoding singolo, doppio e misto, forme `%u`, byte UTF-8 grezzi, NUL e CR/LF.
 
+> [!NOTE]
+> **Ultimo controllo delle fonti: 27 dicembre 2026.** Non è emerso nulla che cambi il filtro: **la V4.3.1 è quella attuale**. Novità: gli indizi lasciati dal worm negli script, e un promemoria per i sistemi Hyper-V, che devono cercare di nuovo gli aggiornamenti di dicembre. Dettagli in [docs/17](docs/17-public-guidance-update.md), sezione 11. Se hai installato la V4.3, sostituiscila: negava alcuni nomi di file legittimi.
+
 ## 🚀 Tutte le verifiche, senza salvare nulla
 
 Ogni blocco carica uno script in memoria, ne controlla lo SHA-256 e definisce un comando. Prova solo host che sei **autorizzato** a testare e avvisa chi si occupa di sicurezza: uno script eseguito dalla memoria può far scattare un allarme.
@@ -53,7 +68,7 @@ Ogni blocco carica uno script in memoria, ne controlla lo SHA-256 e definisce un
 
 ```bash
 U=https://raw.githubusercontent.com/KonjikiNoYami1991/NemesIIS-Mitigation-Playbook/main/scripts/linux/nemesiis-check.sh
-S=9d44f09dfae54f235ecd594d1ee39213abbf375d61b184c0a25eb2e75b7a7d3a
+S=575572b22659e7831edab7371ef3503267711c6bc7b5caa1c86ca4311e1a4ec8
 nemesiis() {
   local s; s=$(curl -fsSL "$U") || return 2
   if [ "$(printf '%s\n' "$s" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -d' ' -f1)" = "$S" ]; then
@@ -72,7 +87,7 @@ nemesiis external --authorized --profile proxy.json       # dall'esterno: tutti 
 
 ```powershell
 $u='https://raw.githubusercontent.com/KonjikiNoYami1991/NemesIIS-Mitigation-Playbook/main/scripts/windows/NemesIIS-Check.ps1'
-$h='8351dc9ce89443b818f6bc243a58370962172686522534cb76dcca7d609ddbc9'
+$h='b249346aaefa2bd40e4563c67ca906da95d53d6c5065c8e6bb21bbf17fc9fbb8'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
 $b=(New-Object Net.WebClient).DownloadData($u)
 $ok=(([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b)) -replace '-') -eq $h)
@@ -139,9 +154,9 @@ La procedura completa, con backup e ripristino, è in [docs/20](docs/20-global-c
 
 ## 🔬 Risultati in laboratorio
 
-Banco di prova: 120 casi (richieste innocue, ogni famiglia di caratteri in ogni codifica, byte grezzi).
+Il banco di prova invia 120 casi: forme d'attacco che devono ricevere `403`, in ogni codifica e come byte grezzi, e richieste innocue simili che devono passare. Un risultato inatteso è un errore in un senso o nell'altro. Il laboratorio usa Apache con un backend di prova, **non un vero server IIS**.
 
-| Configurazione | Richieste passate |
+| Configurazione | Risultati inattesi |
 |---|---|
 | **V4.3.1**, file `<If>` e `mod_rewrite`, HTTP e TLS, Apache 2.4.58 e 2.4.72 | 🟢 **0 / 120** ciascuno |
 | Nessun filtro (controllo) | 🔴 65 / 120 |
@@ -187,7 +202,7 @@ Dettagli: [docs/18](docs/18-v4-candidate-lab-tests.md), [docs/20](docs/20-global
 
 I documenti sono in inglese.
 
-<details open>
+<details>
 <summary><b>🛡️ Filtro e distribuzione</b></summary>
 
 | # | Documento |
@@ -227,6 +242,11 @@ I documenti sono in inglese.
 
 ## 🧰 Script
 
+Tutto è in sola lettura, tranne lo script di distribuzione con `--apply` / `--rollback`. Gli script PowerShell non sono mai stati eseguiti su un vero Windows: `NemesIIS-Check.ps1` è stato provato con PowerShell 7 su un server simulato ([docs/23](docs/23-run-without-download.md)). Nessuno script, da solo, dimostra una compromissione o la sua assenza.
+
+<details>
+<summary><b>Tutti gli script, uno per uno</b></summary>
+
 | | Script | Cosa fa |
 |---|---|---|
 | 🐧 | ⭐ [`nemesiis-check.sh`](scripts/linux/nemesiis-check.sh) | Un solo punto di ingresso per tutte le verifiche Linux, da un clone o dalla memoria |
@@ -245,7 +265,7 @@ I documenti sono in inglese.
 | 🪟 | [`ReadOnly-MachineKeyInventory.ps1`](scripts/windows/ReadOnly-MachineKeyInventory.ps1) | Conta gli elementi `machineKey` espliciti, senza mai stampare segreti |
 | 🪟 | [`ReadOnly-WebFileTriage.ps1`](scripts/windows/ReadOnly-WebFileTriage.ps1) | Triage mirato dei file web per data |
 
-Tutto è in sola lettura, tranne lo script di distribuzione con `--apply` / `--rollback`. Gli script PowerShell non sono mai stati eseguiti su un vero Windows: `NemesIIS-Check.ps1` è stato provato con PowerShell 7 su un server simulato ([docs/23](docs/23-run-without-download.md)). Nessuno script, da solo, dimostra una compromissione o la sua assenza.
+</details>
 
 ## ✅ Sette regole pratiche
 
@@ -259,7 +279,7 @@ Tutto è in sola lettura, tranne lo script di distribuzione con `--apply` / `--r
 
 ## 🚦 Cosa resta da fare (da parte tua)
 
-- [ ] Pianificare isolamento, aggiornamento o sostituzione di **Windows Server 2012 / 2012 R2**: Microsoft non li correggerà. Nel frattempo valutare le micropatch di 0patch.
+- [ ] Pianificare isolamento, aggiornamento o sostituzione di **Windows Server 2012 / 2012 R2**: Microsoft non li correggerà. Nel frattempo valutare le micropatch di 0patch (di terze parti, a pagamento, anche per 2008 R2, si installano su Windows e non sul proxy; non provate qui).
 - [ ] Limitare l'accesso diretto a IIS al solo proxy e agli host di gestione identificati.
 - [ ] Verificare che **ogni** nome pubblico sulle porte **80 e 443** sia coperto (`httpd -S`, `DUMP_INCLUDES`).
 - [ ] Cercare nei log il periodo **precedente** al filtro.
@@ -273,7 +293,7 @@ Qui non è pubblicato nessun nome reale di organizzazione, hostname, indirizzo I
 
 ## 🔗 Fonti
 
-Microsoft (MSRC, TechCommunity, Learn), Qualys, Datadog Security Labs, Tenable, Field Effect, Sophos X-Ops, Searchlight Cyber, 0patch, Unit 42, watchTowr e documentazione di Apache HTTP Server: vedi [references/SOURCES.md](references/SOURCES.md). Gli advisory cambiano: ricontrolla prima di agire.
+Microsoft (MSRC, TechCommunity, Learn), Qualys, Datadog Security Labs, Tenable, Field Effect, Sophos X-Ops, Searchlight Cyber, 0patch, Unit 42, watchTowr, Forescout, SecurityScorecard e documentazione di Apache HTTP Server: vedi [references/SOURCES.md](references/SOURCES.md). Gli advisory cambiano: ricontrolla prima di agire.
 
 ## 📄 Licenza
 

@@ -39,4 +39,13 @@ These are background sources, not proof that any sample in this repository is a 
 - [Unit 42: NemesIIS](https://unit42.paloaltonetworks.com/nemesiis-cve-2026-142748/)
 - [watchTowr: NemesIIS FAQ](https://watchtowr.com/intelligence/nemesiis-microsoft-iis-cve-2026-142748-faq/) and [nemesiis.org](https://nemesiis.org/): fixed builds.
 
+## Added 2026-12-27 (see docs/17-public-guidance-update.md, section 11)
+
+- [MSRC: CVE-2026-142748, data with revision history](https://api.msrc.microsoft.com/sug/v2.0/en-US/vulnerability/CVE-2026-142748)
+- [Global Times: CVERC worm warning](https://www.globaltimes.cn/page/202612/1376894.shtml)
+- [WindowsForum: worm details from CVERC and Microsoft](https://windowsforum.com/news/nemesiis-worm-exploits-cve-2026-142748-patch-net-framework-and-investigate-iis-servers.458493/)
+- [Cyber Security News: Shadowserver figures](https://cybersecuritynews.com/microsoft-iis-exploit-attempts/)
+- [Forescout: attacker arsenal targeting IIS](https://www.forescout.com/blog/behind-nemesiis-analysis-of-attacker-arsenal-targeting-iis-and-portainer/)
+- [SecurityScorecard: what attackers did after the exploit](https://securityscorecard.com/resources/research/nemesiis-cve-2026-142748-what-attackers-did-after-the-exploit-worked/)
+
 Check current availability, accuracy, and vendor updates before relying on these references.

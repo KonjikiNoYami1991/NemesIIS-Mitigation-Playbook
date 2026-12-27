@@ -1,6 +1,6 @@
 # Public guidance update (December 2026) and impact on this playbook
 
-> **EXPERIMENTAL COMPENSATING MITIGATION, NOT A FIX.** This page summarises public sources read on 2026-12-17 (re-checked on 2026-12-18, section 9, and on 2026-12-24, section 10) and maps them to gaps that a proxy-only mitigation typically leaves. Re-read the sources before acting: advisories are still being revised.
+> **EXPERIMENTAL COMPENSATING MITIGATION, NOT A FIX.** This page summarises public sources read on 2026-12-17 (re-checked on 2026-12-18, section 9, on 2026-12-24, section 10, and on 2026-12-27, section 11) and maps them to gaps that a proxy-only mitigation typically leaves. Re-read the sources before acting: advisories are still being revised.
 
 ## 1. Patch status for legacy Windows Server
 
@@ -147,6 +147,35 @@ IP addresses, domains and hashes change daily and are not copied: use the Sophos
 
 The Field Effect, Microsoft, Unit 42 and 0patch pages were read through an automated reader that summarises them. The indicator names above come from those summaries: check the original page before acting on a single match.
 
+## 11. Update 2026-12-27
+
+Sources re-read on 2026-12-27. **Nothing found changes the filter: V4.3.1 stays the current version.** No source read describes a new request shape that it misses. What is new concerns patchable servers, the worm, and what to look for on a host.
+
+| Topic | Fact | Source |
+|---|---|---|
+| Worm warning (December 25) | China's CVERC warns of a worm that scans for Windows hosts with ports 80 or 443 open, exploits NemesIIS and can bring botnet software, information stealers or ransomware. No infection count is given. | Global Times, WindowsForum |
+| Volume | Shadowserver honeypots saw 406,697 attempts in the 12 days to December 20, with a peak of 52,776 on December 11. These are attempts, not breaches. | Cyber Security News (December 24) |
+| Hyper-V systems | MSRC revision 2.2 (December 23) confirms the corrected offering (section 10). A server that found no update before that date must **check again**. | MSRC |
+| Malicious IIS module | An implant installed as an IIS module, `App.Core.dll` (`App.Core.RequestModule`), was recovered from a victim. The later worm build no longer contains the strings that create a scheduled task: **no task does not mean no worm**. | Forescout (December 21) |
+| Unchanged pages | Microsoft's WAF posts (December 17 for CVE-2026-142748, December 22 for CVE-2026-105519), 0patch, Unit 42, Sophos and Field Effect (Update 13, December 22) show no later update. | each page |
+| Apache | 2.4.72 is still the latest release. | Apache |
+
+### Indicators added to the scripts
+
+- user agents `nemesiis-scan`, `nemesiis-cve-...` and `nemesiis-local-guard`, next to those of sections 9 and 10 (SecurityScorecard);
+- scheduled tasks `UpdateIntegrity` (SecurityScorecard) and `.NET Framework NGEN v3.5.30729.5420` (CVERC, as quoted by WindowsForum). The genuine NGEN tasks have other version numbers;
+- files `QF1.exe`, `jvld7.exe` and `pgod4.exe` in `C:\Windows\Temp`, `nk.exe` and `nz\datacheck.js` in `C:\Users\Public` (SecurityScorecard).
+
+### To check by hand, not in the scripts
+
+- `MicrosoftEdgeUpdateTaskMachineCore`: the worm uses this name, but so does the **genuine** Edge updater. Look at the program that the task runs, not at the name.
+- Outbound connections with the user agent `autohunt/1.0`: it is used by an infected server that reports to its operator, so look in the **outbound** proxy or firewall logs, not in the reverse-proxy access log.
+- IIS modules: compare the list in `applicationHost.config` and in each `web.config` with a known good server.
+
+### Not verified
+
+The pages were read through an automated reader that summarises them. The CVERC notice was read only through the two news articles, and the tasks it names were not seen on a real sample.
+
 ## Sources
 
 - [Microsoft TechCommunity: NemesIIS upgrade guidance and Azure WAF mitigations](https://techcommunity.microsoft.com/blog/azurenetworksecurityblog/addressing-nemesiis-cve-2026-142748-upgrade-guidance-and-azure-waf-mitigations/4580359)
@@ -168,3 +197,9 @@ The Field Effect, Microsoft, Unit 42 and 0patch pages were read through an autom
 - [nemesiis.org: fixed builds](https://nemesiis.org/)
 - [Apache HTTP Server 2.4 vulnerabilities](https://httpd.apache.org/security/vulnerabilities_24.html)
 - [ZeroHour: Canadian Cyber Centre advisory AV26-1255](https://zerohour.day/item/dca6835cf0b6ff9ece2eb44af771544c8c069991)
+- [MSRC: CVE-2026-142748, data with revision history](https://api.msrc.microsoft.com/sug/v2.0/en-US/vulnerability/CVE-2026-142748)
+- [Global Times: CVERC worm warning](https://www.globaltimes.cn/page/202612/1376894.shtml)
+- [WindowsForum: worm details from CVERC and Microsoft](https://windowsforum.com/news/nemesiis-worm-exploits-cve-2026-142748-patch-net-framework-and-investigate-iis-servers.458493/)
+- [Cyber Security News: Shadowserver figures](https://cybersecuritynews.com/microsoft-iis-exploit-attempts/)
+- [Forescout: attacker arsenal targeting IIS](https://www.forescout.com/blog/behind-nemesiis-analysis-of-attacker-arsenal-targeting-iis-and-portainer/)
+- [SecurityScorecard: what attackers did after the exploit](https://securityscorecard.com/resources/research/nemesiis-cve-2026-142748-what-attackers-did-after-the-exploit-worked/)

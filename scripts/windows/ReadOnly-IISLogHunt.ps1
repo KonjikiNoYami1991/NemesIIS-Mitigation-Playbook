@@ -24,7 +24,7 @@ $patterns = [ordered]@{
   webshell_name     = '/(default_jsbg\.ashx|win_upd\.aspx|sh\.aspx|w[0-9a-f]{8}\.aspx)\b'
   dot_only_segment  = '/(\.|%(25)?2e|%(25)?20){3,}(/|\s|\?)'
   substatus_404_11  = '\s404\s11\s'
-  scanner_agent     = 'nemesiis-go|\(NemesIIS\)|NemesIIS-Audit'   # needs the cs(User-Agent) field enabled
+  scanner_agent     = 'nemesiis-(go|scan|cve|local-guard|audit)|\(NemesIIS\)'   # needs the cs(User-Agent) field enabled
 }
 $files = Get-ChildItem -LiteralPath $LogRoot -Filter '*.log' -File -ErrorAction Continue | Where-Object { $_.LastWriteTime -ge $Since }
 Write-Output "Log files in scope: $($files.Count)"

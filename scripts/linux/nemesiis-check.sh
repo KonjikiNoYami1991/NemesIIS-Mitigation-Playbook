@@ -18,7 +18,7 @@ BASE=${NEMESIIS_BASE_URL:-https://raw.githubusercontent.com/KonjikiNoYami1991/Ne
 # Updated by scripts/dev/update-hashes.sh
 sha_of() { case "$1" in
   scripts/linux/apache-analyze.sh)          echo 76bf4f773629dcb27fdc861abfab8f08d7e966774dfe718350fa5a56e8de9609 ;;
-  scripts/linux/apache-log-hunt.sh)         echo 1d2a3f52f8a0616780d00a9fe8593ed3b6513c07d6235d89ce1196433a009334 ;;
+  scripts/linux/apache-log-hunt.sh)         echo d2bec32b1bb4d8cddb753a3c7acf8a4a42028f098f751fda35602993a75b59d4 ;;
   scripts/linux/external-block-test.sh)     echo a91f07c697af9ffc9f7f52df8107c0e67bd0373a5318b483f87e44a24ea9564a ;;
   scripts/linux/lab-test-nemesiis-rule.py)  echo 373018226735058c984a814d9e7c4166452c0519f1d9804a13f038f81ad98acc ;;
   scripts/linux/proxy-rules-verify.sh)      echo 8cbf84877c54301242493976d2062a2fb4f7d8a32e80e23b901070a70ca8e8e5 ;;

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" role="img" aria-labelledby="t d">
+  <title id="t">NemesIIS Mitigation Playbook</title>
+  <desc id="d">Three requests reach an Apache filter. The normal one goes on to IIS. The two that carry attack shapes are stopped with a 403.</desc>
+  <style>
+    .s{font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif}
+    .m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;font-size:21px}
+    .go,.no{animation:4.5s linear infinite}
+    .go{animation-name:go}.no{animation-name:no}
+    .b{animation-delay:-1.5s}.c{animation-delay:-3s}
+    @keyframes go{0%{transform:translateX(0);opacity:0}6%{opacity:1}92%{opacity:1}100%{transform:translateX(540px);opacity:0}}
+    @keyframes no{0%{transform:translateX(0);opacity:0}6%{opacity:1}50%{transform:translateX(264px);opacity:1}58%,100%{transform:translateX(264px);opacity:0}}
+    @media (prefers-reduced-motion:reduce){.go,.no{animation:none;opacity:0}}
+  </style>
+  <rect width="1200" height="400" rx="18" fill="#10182b"/>
+  <text class="s" x="56" y="92" font-size="60" font-weight="700" fill="#fff">NemesIIS <tspan font-weight="300" fill="#b9c6e4">Mitigation Playbook</tspan></text>
+  <text class="s" x="58" y="136" font-size="24" fill="#b9c6e4">An Apache filter and read-only checks for legacy IIS servers</text>
+
+  <g stroke-width="2" fill="none">
+    <path d="M430 220H970" stroke="#3ddc97" stroke-opacity=".55"/>
+    <path d="M430 280H694M430 340H694" stroke="#ff6b5e" stroke-opacity=".55"/>
+  </g>
+  <g class="m" fill="#e8edf9">
+    <text x="58" y="227">GET /shop?id=42</text>
+    <text x="58" y="287">GET /<tspan fill="#ff8f85">%E2%80%A8</tspan>/page.aspx</text>
+    <text x="58" y="347">GET /app<tspan fill="#ff8f85">/..?</tspan>x=1</text>
+  </g>
+  <circle class="go" cx="430" cy="220" r="7" fill="#3ddc97"/>
+  <circle class="no b" cx="430" cy="280" r="7" fill="#ff6b5e"/>
+  <circle class="no c" cx="430" cy="340" r="7" fill="#ff6b5e"/>
+
+  <rect x="694" y="184" width="124" height="192" rx="12" fill="#d22128"/>
+  <text class="s" x="756" y="274" text-anchor="middle" font-size="25" font-weight="700" fill="#fff">Apache</text>
+  <text class="s" x="756" y="303" text-anchor="middle" font-size="20" fill="#fff">filter</text>
+
+  <rect x="970" y="190" width="174" height="60" rx="12" fill="none" stroke="#3ddc97" stroke-width="2"/>
+  <text class="s" x="1057" y="228" text-anchor="middle" font-size="23" font-weight="600" fill="#3ddc97">reaches IIS</text>
+  <text class="s" x="846" y="288" font-size="23" font-weight="600" fill="#ff8f85">403, stopped here</text>
+  <text class="s" x="846" y="348" font-size="23" font-weight="600" fill="#ff8f85">403, stopped here</text>
+</svg>
