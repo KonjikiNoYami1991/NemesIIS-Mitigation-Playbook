@@ -1,6 +1,6 @@
 # Operator checklist
 
-1. Confirm vendor advisory and patch/support status.
+1. Confirm vendor advisory and patch/support status. On supported Windows, install the updates and restart the whole server.
 2. Inventory IIS sites, pools, routes, and any bypass paths.
 3. Capture a configuration backup and approved rollback procedure.
 4. Design and independently review candidate filtering; never assume it is complete.

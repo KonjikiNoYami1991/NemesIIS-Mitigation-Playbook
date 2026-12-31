@@ -185,6 +185,8 @@ If you deployed V4.3, replace it. Two limits remain: **block 3** denies every U+
 | V4.2 files with `--v42` (2.4.58), V4.1 files with `--v41` (2.4.72) | 0 / 120 each: the 11 new cases pass through, as expected |
 | no filter (control) | 65 / 120 |
 
+Repeated on 2026-12-31 with [`run-tests.sh`](../scripts/dev/run-tests.sh), Apache 2.4.58 over HTTP: same results for the `<If>` file (three proxy forms), the `mod_rewrite` file with `ProxyPass nocanon`, both files with blocks 3 and 4, and the control. Not repeated that day: `mod_rewrite` with `RewriteRule [P]`, TLS, HTTP/2, Apache 2.4.72. The rule files have not changed since V4.3.1.
+
 One probe per shape of block 1c also got `403` over HTTP/2 and with POST. Not tested: an IIS backend, and whether IIS would accept these shapes.
 
 ## Optional blocks 3 and 4 in `<If>` form

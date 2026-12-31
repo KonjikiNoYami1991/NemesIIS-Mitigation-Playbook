@@ -24,8 +24,9 @@ my @p = (
   ["raw_utf8",          "blocked by block 1",  qr{(\xe2\x80[\x80-\x8b\x9c\x9d\xa8\xa9\xaf]|\xe2\x81\x9f|\xe1\x9a\x80|\xe3\x80\x80|\xc2\x85|\xef\xbc[\x82\x89\x8c\x90-\x99])}],
   # The Apache access log writes high bytes as literal "\xNN" text:
   ["raw_utf8_logged",   "blocked by block 1",  qr{\\x(e2\\x80\\x(8[0-9ab]|9[cd]|a[89f])|e2\\x81\\x9f|e1\\x9a\\x80|e3\\x80\\x80|c2\\x85|ef\\xbc\\x(8[29c]|9[0-9]))}i],
+  ["nul_or_newline",    "blocked by block 1",  qr{"\S+\s+([^\s"]*%(25)?(00|u0000)|[^?\s"]*%(25)?(0[ad]|u000[ad]))}i],
   ["dot_only_segment",  "blocked by block 1b", qr{"\S+\s+[^?\s"]*(/|\\\\|%(25)?(2f|5c))(\.|%(25)?(2e|20)){3,}(/|\\\\|%(25)?(2f|5c)|\?|\s)}i],
-  ["cookieless_dotdot", "blocked by block 2",  qr{/\([A-Z]\([^)\s]*\)\)[^\s?]*(/|\\\\|%(25)?5c)(\.|%(25)?2e){2,}(/|\\\\|%(25)?5c|\?|\s|")}i],
+  ["cookieless_dotdot", "blocked by block 2",  qr{"\S+\s+[^?\s"]*(/|\\\\|%(25)?(2f|5c))(\(|%(25)?28)[a-z](\(|%(25)?28)[^?\s"]*(/|\\\\|%(25)?(2f|5c))(\.|%(25)?2e){2,}(/|\\\\|%(25)?(2f|5c)|\?|\s|")}i],
   ["dotdot_query",      "blocked by block 2b", qr{"\S+\s+[^?\s"]*(/|\\\\|%(25)?(2f|5c))(\.|%(25)?2e){2}\?}i],
   ["control_in_path",   "blocked by block 1c", qr{"\S+\s+[^?\s"]*(%(0[1-9a-f]|1[0-9a-f]|7f)|\\x7f)}i],
   ["dot_nbsp_segment",  "blocked by block 1c", qr{"\S+\s+[^?\s"]*(/|\\\\|%(25)?(2f|5c))(\.|%(25)?(2e|20))*(%(25)?(c2%(25)?a0|u00a0)|\\xc2\\xa0)(\.|%(25)?(2e|20|c2%(25)?a0|u00a0)|\\xc2\\xa0)*(/|\\\\|%(25)?(2f|5c)|\?|\s)}i],
@@ -33,7 +34,7 @@ my @p = (
   # Suspicious for the Microsoft fix (0patch), but normal sites use them too: counted, never blocked.
   ["short_name",        "can be legitimate",   qr{"\S+\s+[^?\s"]*/[^/?\s"~]{1,6}(~|%7e)[0-9](\.[^/?\s".]{0,3})?(/|\?|\s)}i],
   ["dot_space_end",     "can be legitimate",   qr{"\S+\s+[^?\s"]*[^/?\s".](\.|%20|%2e)(/|\?|\s)}i],
-  ["cookieless_token",  "can be legitimate",   qr{/\([A-Z]\([^)\s]*\)\)/}i],
+  ["cookieless_token",  "can be legitimate",   qr{/(\(|%(25)?28)[A-Z](\(|%(25)?28)[^)%\s"]*(\)|%(25)?29){2}/}i],
   ["winsxs_aspx",       "attack path",         qr{winsxs[^\s"]*\.aspx}i],
   ["short_name_config", "attack path",         qr{web~1\.con}i],
   ["webshell_name",     "published name",      qr{/(default_jsbg\.ashx|win_upd\.aspx|sh\.aspx|w[0-9a-f]{8}\.aspx|_vti_[0-9a-f]{6}\.aspx)\b}i],

@@ -9,3 +9,8 @@
 7. **Shared machine keys are an architectural risk, not proof of theft.** Avoid uncoordinated key rotation.
 8. **Legacy service continuity matters.** Use read-only triage first, then backups, syntax checks, explicit approval, controlled reload, and rollback.
 9. **Protect repository metadata.** Git author/committer fields can leak enterprise identities even when files are sanitized. Use an appropriate GitHub noreply address and inspect commit history before publishing.
+10. **A filter can deny legitimate names.** V4.3 blocked file names converted twice to UTF-8; V4.3.1 corrected it. Search past logs before each new rule, and keep harmless lookalikes in the tests ([docs/20](20-global-coverage-if.md)).
+11. **A valid syntax does not mean a working pattern.** In a quoted Apache directive `"\\"` becomes one backslash, and part of a pattern can stop matching while `httpd -t` says `Syntax OK`. Write `\x5c`, and test every form.
+12. **The log hunt must know every shape that the filter denies.** On December 31, 2026 the tests showed that it did not count encoded NUL and line breaks, nor cookieless tokens with encoded parentheses. `run-tests.sh` now compares the two.
+13. **Malware copies genuine names, and uses genuine programs.** Look at the path that runs, the parent process and the date, not only at the name or the signature.
+14. **Replacing the whole rule file loses local changes.** Compare first: local rules and enabled optional blocks must be carried over.

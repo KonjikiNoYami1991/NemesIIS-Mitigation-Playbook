@@ -1,5 +1,7 @@
 # IIS compromise investigation
 
+> Start with [`NemesIIS-Check.ps1`](../scripts/windows/NemesIIS-Check.ps1) ([docs/23](23-run-without-download.md)) and the guided [docs/21](21-interactive-compromise-check.md). This page is the short version. Published names and traces: [docs/17](17-public-guidance-update.md), sections 5 and 9 to 12.
+
 Prefer targeted, read-only checks and avoid unbounded recursive scans on production hosts.
 
 Example PowerShell checks (run with appropriate permissions):

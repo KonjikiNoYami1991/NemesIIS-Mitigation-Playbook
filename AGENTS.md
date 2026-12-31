@@ -60,14 +60,14 @@ Leave optional blocks 3 and 4 off until the log review in `docs/22-production-ve
 
 1. `nemesiis analyze`: which version, which form (`<If>` or `mod_rewrite`), which file, optional blocks on or off. **Already V4.3.1? Skip to step 5**: verify only, change nothing.
 2. **Compare the deployed file with the published one** (`diff`, or `nemesiis verify --rules FILE`). Look for **local rules** and for optional blocks that were **enabled**: replacing the whole file would silently lose both. Show the differences and agree on the result.
-3. Check the logs for what the new version adds. For V4.3.1: `control_in_path` and `dot_nbsp_segment` in `nemesiis hunt`. V4.3 denied some legitimate file names: replace it. For V4.2: `dotdot_query` in `nemesiis hunt`, and ask whether any application uses the headers `X-Op`, `X-Exe`, `X-Args`, `X-Whoami` or `X-NemesIIS`.
+3. Check the logs for what the new version adds. Every family marked "blocked by" counts; look first at requests answered 2xx or 3xx. For V4.3.1: `control_in_path` and `dot_nbsp_segment` in `nemesiis hunt`. V4.3 denied some legitimate file names: replace it. For V4.2: `dotdot_query` in `nemesiis hunt`, and ask whether any application uses the headers `X-Op`, `X-Exe`, `X-Args`, `X-Whoami` or `X-NemesIIS`.
 4. With approval: backup, change, syntax check. If it fails, restore the backup and stop. Then graceful reload.
 5. Verify: `nemesiis verify --rules FILE` with `--httpd` or `--container` and `--error-log` (is the new file loaded and live?), then the external test, then the user tries the real applications.
 6. If something breaks: rollback first, analysis later.
 
 ### D. "Was I attacked?"
 
-1. `& $check` on each IIS server and `nemesiis hunt` on the proxy logs, for the period **before** the filter too.
+1. `& $check` on each IIS server and `nemesiis hunt` on the proxy logs, for the period **before** the filter too. If the logs were searched before December 31, 2026, repeat it: earlier versions missed some shapes (`docs/17-public-guidance-update.md`, section 12).
 2. Then `docs/21-interactive-compromise-check.md`, one step at a time.
 3. The worm copies genuine names: for `MicrosoftEdgeUpdateTaskMachineCore`, `svchost.exe` or `dllhost.exe` look at the path that runs, not at the name. Indicators to check by hand (outbound `autohunt/1.0`, IIS modules, Notepad++ running from `ProgramData`) are in `docs/17-public-guidance-update.md`, sections 11 and 12.
 4. A match is an attempt, not proof of execution. No match is not proof of a clean server. State conclusions as in `docs/09-investigation-conclusions.md`.
@@ -94,6 +94,7 @@ The analysis writes a profile that every test accepts: `nemesiis analyze --profi
 - Everything is public. No real names, hosts, addresses, paths or logs in files, commits or metadata: `docs/14-privacy-review.md`. Use `example.com` and documentation addresses.
 - Keep the two rule files in `apache/` equivalent, and add lab cases to `scripts/linux/lab-test-nemesiis-rule.py` for every rule change. Test on a disposable Apache.
 - After any change to a script or a rule file: `scripts/dev/update-hashes.sh`, then `scripts/dev/update-hashes.sh --check`. A stale hash breaks the published commands.
+- Before every commit: `scripts/dev/run-tests.sh` (local Apache, log hunt, simulated Windows checks). `SKIP` means not tested. A new name or pattern to search for needs a sample that must match and a genuine lookalike that must not, there or in `scripts/dev/test-windows-checks.ps1`.
 - Windows scripts: ASCII, LF line endings, PowerShell 3.0 syntax, read-only. Bash: `shellcheck` clean.
 - Documents in plain English; `README.md` and `README.it.md` stay aligned, section by section. The banner is `assets/banner.svg`. Write what was tested and what was not.
 - Show the changes to the maintainer before committing.

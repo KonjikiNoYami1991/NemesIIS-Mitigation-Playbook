@@ -43,7 +43,7 @@ Se uno di quei server lavora ancora dietro il tuo reverse proxy Apache, qui trov
 | 🔄 Aggiornare una versione precedente | [`AGENTS.md`](AGENTS.md), percorso C: conserva regole locali e blocchi opzionali | Sì, sul proxy |
 | ✅ Verificare cosa è in funzione | [docs/22](docs/22-production-verification.md) | No |
 | 🚨 Capire se ti hanno attaccato | [docs/21](docs/21-interactive-compromise-check.md), un passo di sola lettura alla volta | No |
-| 🩹 Leggere delle patch, anche per 2012 e 2008 R2 | [docs/17](docs/17-public-guidance-update.md), sezioni 10 e 11 | No |
+| 🩹 Leggere delle patch, anche per 2012 e 2008 R2 | [docs/17](docs/17-public-guidance-update.md), sezioni da 10 a 12 | No |
 
 ## 🧭 Come funziona
 
@@ -58,7 +58,7 @@ flowchart LR
 Il filtro guarda la riga di richiesta grezza e blocca i trucchi Unicode e le codifiche su cui si basa l'attacco: percent-encoding singolo, doppio e misto, forme `%u`, byte UTF-8 grezzi, NUL e CR/LF.
 
 > [!NOTE]
-> **Ultimo controllo delle fonti: 31 dicembre 2026.** Non è emerso nulla che cambi il filtro: **la V4.3.1 è quella attuale**. Novità: altre tracce pubblicate negli script, compresa una backdoor nascosta in un Notepad++ autentico. I sistemi Hyper-V devono cercare di nuovo gli aggiornamenti di dicembre. Dettagli in [docs/17](docs/17-public-guidance-update.md), sezioni 11 e 12. Se hai installato la V4.3, sostituiscila: negava alcuni nomi di file legittimi.
+> **Ultimo controllo delle fonti: 31 dicembre 2026.** Non è emerso nulla che cambi il filtro: **la V4.3.1 è quella attuale**. Novità: altre tracce pubblicate negli script, compresa una backdoor nascosta in un Notepad++ autentico. La ricerca nei log ora trova forme che prima le sfuggivano: **ripetila sui log passati**. I sistemi Hyper-V devono cercare di nuovo gli aggiornamenti di dicembre. Dettagli in [docs/17](docs/17-public-guidance-update.md), sezioni 11 e 12. Se hai installato la V4.3, sostituiscila: negava alcuni nomi di file legittimi.
 
 ## 🚀 Tutte le verifiche, senza salvare nulla
 
@@ -68,7 +68,7 @@ Ogni blocco carica uno script in memoria, ne controlla lo SHA-256 e definisce un
 
 ```bash
 U=https://raw.githubusercontent.com/KonjikiNoYami1991/NemesIIS-Mitigation-Playbook/main/scripts/linux/nemesiis-check.sh
-S=6ee84ba4448d09c081fbd78c208be808ec99dda02267af303187db233b1acaf8
+S=eb943beb8f86c36caa2903f634bea3f7061f40e06e3e03661a1e4958f822fd01
 nemesiis() {
   local s; s=$(curl -fsSL "$U") || return 2
   if [ "$(printf '%s\n' "$s" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -d' ' -f1)" = "$S" ]; then
@@ -87,7 +87,7 @@ nemesiis external --authorized --profile proxy.json       # dall'esterno: tutti 
 
 ```powershell
 $u='https://raw.githubusercontent.com/KonjikiNoYami1991/NemesIIS-Mitigation-Playbook/main/scripts/windows/NemesIIS-Check.ps1'
-$h='c9331c06f92edba325daf5267bdb64d216f421d0bbded35d0071137288e0b1a6'
+$h='67dffdb5e3108dd88aafc857d94ee24713b5c430cbd7722b80ced994567290d1'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
 $b=(New-Object Net.WebClient).DownloadData($u)
 $ok=(([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b)) -replace '-') -eq $h)
@@ -165,7 +165,7 @@ Il banco di prova invia 120 casi: forme d'attacco che devono ricevere `403`, in 
 | V4 `<If>` globale, 7 tipi di VirtualHost (proxy, rewrite `[P]`, balancer, `Require ip`, `Require all granted`, `AuthMerging Or`, `<If>` proprio) | 🟢 **0 / 51** ciascuno |
 | V4 `<If>` globale + include nel VirtualHost insieme | 🟢 **0 / 51** |
 
-Dettagli: [docs/18](docs/18-v4-candidate-lab-tests.md), [docs/20](docs/20-global-coverage-if.md).
+Per ripeterli con un solo comando, su un PC con Apache 2.4: `scripts/dev/run-tests.sh`. Dettagli: [docs/18](docs/18-v4-candidate-lab-tests.md), [docs/20](docs/20-global-coverage-if.md).
 
 ## 🧬 Cosa intercetta la V4
 
@@ -264,6 +264,7 @@ Tutto è in sola lettura, tranne lo script di distribuzione con `--apply` / `--r
 | 🪟 | [`ReadOnly-IISAudit.ps1`](scripts/windows/ReadOnly-IISAudit.ps1) · [`ReadOnly-UpdateAndIIS.ps1`](scripts/windows/ReadOnly-UpdateAndIIS.ps1) | IIS, processi worker, connessioni, hotfix, criteri di audit |
 | 🪟 | [`ReadOnly-MachineKeyInventory.ps1`](scripts/windows/ReadOnly-MachineKeyInventory.ps1) | Conta gli elementi `machineKey` espliciti, senza mai stampare segreti |
 | 🪟 | [`ReadOnly-WebFileTriage.ps1`](scripts/windows/ReadOnly-WebFileTriage.ps1) | Triage mirato dei file web per data |
+| 🛠️ | [`run-tests.sh`](scripts/dev/run-tests.sh) · [`test-windows-checks.ps1`](scripts/dev/test-windows-checks.ps1) · [`update-hashes.sh`](scripts/dev/update-hashes.sh) | Per chi mantiene il repository: tutti i test automatici su un Apache locale e con dati Windows simulati; hash pubblicati |
 
 </details>
 
@@ -293,7 +294,7 @@ Qui non è pubblicato nessun nome reale di organizzazione, hostname, indirizzo I
 
 ## 🔗 Fonti
 
-Microsoft (MSRC, TechCommunity, Learn), Qualys, Datadog Security Labs, Tenable, Field Effect, Sophos X-Ops, Searchlight Cyber, 0patch, Unit 42, watchTowr, Forescout, SecurityScorecard e documentazione di Apache HTTP Server: vedi [references/SOURCES.md](references/SOURCES.md). Gli advisory cambiano: ricontrolla prima di agire.
+Microsoft (MSRC, TechCommunity, Learn), Qualys, Datadog Security Labs, Tenable, Field Effect, Sophos X-Ops, Searchlight Cyber, 0patch, Unit 42, watchTowr, Forescout, SecurityScorecard, Huntress, Lupovis, Folio Defence e documentazione di Apache HTTP Server: vedi [references/SOURCES.md](references/SOURCES.md). Gli advisory cambiano: ricontrolla prima di agire.
 
 ## 📄 Licenza
 

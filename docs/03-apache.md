@@ -1,12 +1,12 @@
 # Apache temporary mitigation approach
 
-A front-end Apache HTTP Server may implement compensating request filtering using `mod_rewrite` or a WAF. Relevant test classes explored included Unicode separators, quote characters, URL encoding, and selected double-encoding variants.
+A front-end Apache HTTP Server may implement compensating request filtering using `<If>` sections, `mod_rewrite` or a WAF. This repository publishes two equivalent files: [`nemesiis-v4-global-if.conf`](../apache/nemesiis-v4-global-if.conf), recommended, included once at server level, and [`nemesiis-v4-candidate.conf`](../apache/nemesiis-v4-candidate.conf) for `mod_rewrite`. Design, side effects and lab results: [docs/20](20-global-coverage-if.md).
 
-**Do not paste an unreviewed regular expression into production.** Correct matching depends on Apache request variables, normalization order, proxy configuration, encoding, and the application's behavior. The exact deployed rules are deliberately not reproduced here.
+**Do not paste a regular expression into production without a review, not even one from this repository.** Correct matching depends on Apache request variables, normalization order, proxy configuration, encoding, and the application's behavior.
 
 Suggested safe change sequence:
 1. Inventory every relevant VirtualHost and proxy route.
-2. Design a narrowly scoped candidate rule using current vendor guidance.
+2. Choose the file and the blocks ([docs/19](19-docker-deployment.md), "Choosing the blocks"), and search past logs for legitimate requests that they would deny (`apache-log-hunt.sh`).
 3. Save an independent backup and record a rollback procedure.
 4. Test syntax with `httpd -t` (or the actual executable in the container).
 5. Validate benign requests and controlled malicious-pattern test cases in staging.

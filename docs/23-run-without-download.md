@@ -8,7 +8,7 @@ Paste one block in a terminal. It loads the script in memory, checks its SHA-256
 
 ```bash
 U=https://raw.githubusercontent.com/KonjikiNoYami1991/NemesIIS-Mitigation-Playbook/main/scripts/linux/nemesiis-check.sh
-S=6ee84ba4448d09c081fbd78c208be808ec99dda02267af303187db233b1acaf8
+S=eb943beb8f86c36caa2903f634bea3f7061f40e06e3e03661a1e4958f822fd01
 nemesiis() {
   local s; s=$(curl -fsSL "$U") || return 2
   if [ "$(printf '%s\n' "$s" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -d' ' -f1)" = "$S" ]; then
@@ -33,7 +33,7 @@ Use `sudo -s` first if logs or Docker need root: `sudo nemesiis` does not work, 
 
 ```powershell
 $u='https://raw.githubusercontent.com/KonjikiNoYami1991/NemesIIS-Mitigation-Playbook/main/scripts/windows/NemesIIS-Check.ps1'
-$h='c9331c06f92edba325daf5267bdb64d216f421d0bbded35d0071137288e0b1a6'
+$h='67dffdb5e3108dd88aafc857d94ee24713b5c430cbd7722b80ced994567290d1'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
 $b=(New-Object Net.WebClient).DownloadData($u)
 $ok=(([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b)) -replace '-') -eq $h)
@@ -78,7 +78,7 @@ The analysis scripts write a small JSON file, and **every** test script accepts 
 ```
 
 - From the **proxy**, the profile also carries the rule version and the enabled optional blocks: the tests set their expectations from it. It is the better source.
-- From **IIS**, it carries the names in the bindings. Public names, ports and schemes can differ on the proxy, and bindings without a name are listed as skipped. `filter` is empty: the tests assume V4.2 (use `-FilterVersion` / `--filter-version` otherwise).
+- From **IIS**, it carries the names in the bindings. Public names, ports and schemes can differ on the proxy, and bindings without a name are listed as skipped. `filter` is empty: the tests assume the current version, V4.3.1 (use `-FilterVersion` / `--filter-version` otherwise).
 - You can edit it by hand, for example to remove a name or add an application path.
 - The tests treat it as **untrusted input**: they accept only plain `http`/`https` addresses, show the list and send nothing without `--authorized` / `-Authorized`.
 - It contains your host names. Move it over a trusted channel, delete it when done, **never commit it**.
@@ -98,5 +98,6 @@ The analysis scripts write a small JSON file, and **every** test script accepts 
 | Linux scripts | Apache 2.4.58 and 2.4.72 on loopback, HTTP and TLS; Docker through a simulated `docker` command | a real Docker host, macOS |
 | Windows external test | PowerShell 7.4 on Linux, HTTP and TLS, against the same lab | Windows PowerShell 3.0 to 5.1 |
 | Windows analysis | PowerShell 7.4 on Linux with a simulated IIS server; static compatibility analysis for Windows Server 2012 (PowerShell 3.0), 2012 R2 (4.0) and 2019 (5.1) | **a real Windows or IIS host**, real remoting |
+| Names, log patterns and tasks searched on Windows | `scripts/dev/run-tests.sh` with simulated data (2026-12-31), genuine lookalikes included | a real infected server |
 
-Maintainers: after any change to a script or to the rule file run `scripts/dev/update-hashes.sh`, then `--check` before the commit.
+Maintainers: after any change to a script or to the rule file run `scripts/dev/update-hashes.sh`, then `scripts/dev/run-tests.sh` before the commit.

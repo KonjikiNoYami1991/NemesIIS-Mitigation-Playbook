@@ -198,6 +198,10 @@ Sources re-read on 2026-12-31. **Nothing found changes the filter: V4.3.1 stays 
 
 `lsass.dmp` means that passwords and other credentials in memory were probably copied: treat the accounts used on that server as exposed.
 
+### Corrections to the log hunt
+
+The filter was not affected. The search in past logs missed some shapes that the filter denies: encoded NUL and line breaks (new family `nul_or_newline`), and cookieless tokens with encoded parentheses or `%5c` separators (`cookieless_dotdot`, on Linux and Windows). If you searched your logs with an earlier version, **repeat the search**.
+
 ### To check by hand, not in the scripts
 
 - `notepad++.exe` that runs from `ProgramData` or `Windows\Temp`, or whose parent process is `WmiPrvSE.exe` (Lupovis). The program is genuine: the plugin is not.

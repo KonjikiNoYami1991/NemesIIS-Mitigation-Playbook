@@ -10,4 +10,4 @@ The full instructions are in [`AGENTS.md`](../AGENTS.md) at the root of this rep
 - Test only hosts the user is authorized to test. Never write exploits.
 - The user's host names, addresses, paths, logs, configurations, local rules, command output and profiles never go into the repository, commit messages, branch names, issues or pull requests.
 - Copy commands and hashes from `docs/23-run-without-download.md`; never write them from memory.
-- After changing a script or a rule file run `scripts/dev/update-hashes.sh`.
+- After changing a script or a rule file run `scripts/dev/update-hashes.sh`, then `scripts/dev/run-tests.sh`.

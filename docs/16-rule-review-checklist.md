@@ -9,6 +9,8 @@ Use this list for any filter generation before and after deployment.
 - [ ] Run controlled benign and encoded-pattern tests, logging timestamps in UTC.
 - [ ] Attribute each response to Apache, IIS or another layer.
 - [ ] Check backend logs for requests expected to be blocked upstream.
+- [ ] Run `apache-log-hunt.sh` on past logs: review every "blocked by" match that was answered `2xx`/`3xx`.
+- [ ] Carry over local rules and enabled optional blocks from the deployed file.
 - [ ] Check false positives on legitimate application paths and parameters.
 - [ ] Record any untested encoding/normalization variants.
 - [ ] Obtain change approval, backup and rollback plan before any deployment.

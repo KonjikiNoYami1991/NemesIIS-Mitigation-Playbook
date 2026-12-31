@@ -65,7 +65,9 @@ $p='C:\Windows\Temp','C:\ProgramData','C:\Users\Public','C:\PerfLogs'; Get-Child
 - **Normal:** updates and caches of security, backup and management agents, with `Valid` signatures.
 - **Red flags:**
   - unsigned files with random names;
-  - scripts dropped next to a web-related timestamp.
+  - scripts dropped next to a web-related timestamp;
+  - `notepad++.exe` in `C:\ProgramData` or `C:\Windows\Temp`, above all under `C:\ProgramData\MSAgent`. Its signature can be `Valid`, because the program is genuine: the malicious part is the DLL in its `plugins` folder ([docs/17](17-public-guidance-update.md), section 12).
+- **Also look for a memory dump:** `C:\inetpub\temp\lsass.dmp`. If it exists, treat the accounts used on this server as exposed.
 
 ## Step 5: scheduled tasks
 
@@ -76,6 +78,7 @@ Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-TaskScheduler/Operati
 - **Event 106 is more reliable than the task definition.** The registration date inside a task's XML is optional and some software leaves it empty. Security event 4698 needs "Other Object Access Events" auditing, which is often off.
 - **If the first section is empty,** the TaskScheduler operational log may be disabled. Check with `wevtutil gl Microsoft-Windows-TaskScheduler/Operational`.
 - **A browser on the server** registers its own background task the first time a user starts it. That task is legitimate, but it means someone browsed from the server.
+- **Published task names:** `npp_<number>` (also with a final `m`), `UpdateIntegrity`, `MicrosoftEdgeUpdateTask` + 4 hexadecimal characters. The genuine Edge tasks are `MicrosoftEdgeUpdateTaskMachineCore` and `...MachineUA`, but the worm uses the first name too: check that the program it runs is in `Program Files`. Full list: [docs/17](17-public-guidance-update.md), sections 10 to 12.
 - **Batch files called by tasks** often hold FTP or database credentials in clear text. Report them, do not copy them.
 
 ## Step 6: services with unsigned binaries
@@ -134,7 +137,7 @@ $roots=@(@(Get-Website | ForEach-Object { [Environment]::ExpandEnvironmentVariab
 
 - **Ideal:** `total: 0`, or a recognisable deployment: many files at the same minute, signed DLLs.
 - **Red flags:**
-  - a lone handler (`.aspx`, `.ashx`, `.asmx`) with a random name;
+  - a lone handler (`.aspx`, `.ashx`, `.asmx`) with a random name, for example `_vti_` or `w` followed by hexadecimal characters;
   - a small file in an upload or image folder;
   - a `web.config` changed without a change record.
 

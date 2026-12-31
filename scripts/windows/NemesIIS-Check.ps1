@@ -12,7 +12,7 @@
 #
 # -Since           start of the period to search (default 2026-12-01)
 # -Optional 3,4    the proxy also enables optional blocks 3 and/or 4: count them in the verdict
-# -FilterVersion   4.1 or 4.2 when the deployed rules are older than V4.3 (block 1c)
+# -FilterVersion   4.1 or 4.2 when the deployed rules are older than V4.3.1 (block 1c)
 # -SkipCertificateCheck   lab only
 # -ReportOut       also save the text shown on screen
 # -MaxLogMB        IIS log volume to read, newest first (default 1024)
@@ -421,7 +421,7 @@ if ($run['IIS logs']) { Guard 'IIS logs' {
     '%u form'               = '%(25)?u(0085|1680|200[0-9ab]|201[cd]|202[89f]|205f|3000|ff0[29c]|ff1[0-9])'
     'raw Unicode'           = '[\u0085\u1680\u2000-\u200b\u201c\u201d\u2028\u2029\u202f\u205f\u3000\uff02\uff09\uff0c\uff10-\uff19]'
     'dot-only segment'      = '[/\\](\.|%(25)?2e|%(25)?20){3,}([/\\ ?]|%(25)?5c)'
-    'cookieless token + ..' = '/\([A-Z]\([^)\s]*\)\)\S*([/\\]|%(25)?5c)(\.|%(25)?2e){2,}([/\\ ]|%(25)?5c)'
+    'cookieless token + ..' = '([/\\]|%(25)?(2f|5c))(\(|%(25)?28)[A-Z](\(|%(25)?28)[^?\s]*([/\\]|%(25)?(2f|5c))(\.|%(25)?2e){2,}([/\\ ?]|%(25)?(2f|5c))'
     '.. before the query'   = '([/\\]|%(25)?5c)(\.|%(25)?2e){2} (?!- )'
     'WinSxS page'           = 'winsxs\S*\.aspx'
     'web~1.con'             = 'web~1\.con'
