@@ -9,17 +9,20 @@ $ErrorActionPreference = 'Continue'
 $names = @('iis.exe','iisadmin.exe','iisadmin.exe.exe','sihosts.exe','dll.exe',
            'windows-check-tools.exe','jer1.exe','s.exe','SweetPotato.exe','GodPotato.exe','PrintSpoofer.exe',
            'xmrig.exe','1.exe','iis2.exe','winsvc.exe','AGHelper_x64.exe',
-           'QF1.exe','jvld7.exe','pgod4.exe','nk.exe')
+           'QF1.exe','jvld7.exe','pgod4.exe','nk.exe','gp.exe','nm-helper.exe')
 $paths = @("$env:windir\Temp\svchost.exe","$env:ProgramData\windows-check-tools.exe",
            "$env:windir\System32\drivers\WinRing0x64.sys","$env:windir\Temp\WinRing0x64.sys",
            "$env:windir\Temp\svc.exe","$env:windir\Temp\p.ps1","$env:ProgramData\pwsh.exe",
            "$env:PUBLIC\AGHelper_x64.exe","$env:windir\SystemTemp\nemesis_url",
            "$env:windir\Temp\QF1.exe","$env:windir\Temp\jvld7.exe","$env:windir\Temp\pgod4.exe",
-           "$env:PUBLIC\nk.exe","$env:PUBLIC\nz\datacheck.js")
+           "$env:PUBLIC\nk.exe","$env:PUBLIC\nz\datacheck.js",
+           "$env:windir\Temp\gp.exe","$env:windir\Temp\k.ps1","$env:windir\Temp\npp.log",
+           "$env:ProgramData\MSAgent\npp.nzp","$env:ProgramData\MSAgent\pl","$env:ProgramData\WinHost\winhost.exe",
+           "$env:SystemDrive\inetpub\temp\lsass.dmp")
 
 Write-Output '=== Candidate processes (by name or by unusual svchost.exe path) ==='
 Get-CimInstance Win32_Process | Where-Object {
-  ($names -contains $_.Name) -or ($_.Name -eq 'svchost.exe' -and $_.ExecutablePath -and $_.ExecutablePath -notmatch '\\System32\\svchost\.exe$')
+  ($names -contains $_.Name) -or $_.ExecutablePath -match '\\ProgramData\\(MSAgent|WinHost)\\' -or ($_.Name -eq 'svchost.exe' -and $_.ExecutablePath -and $_.ExecutablePath -notmatch '\\System32\\svchost\.exe$')
 } | Select-Object Name,ProcessId,ParentProcessId,ExecutablePath,CommandLine
 
 Write-Output '=== Current child processes of w3wp.exe (snapshot only, not history) ==='
@@ -43,9 +46,9 @@ foreach($p in @("$env:windir\Temp","$env:windir\ServiceProfiles\NetworkService\A
 
 Write-Output '=== Candidate scheduled tasks ==='
 Get-ScheduledTask | Where-Object {
-  $_.TaskName -match 'WinDefUpd|Autohunt|NemesIIS|^UpdateIntegrity$|^SysSh2$|^npp_\d+$|^\.NET Framework NGEN v3\.5\.30729\.5420$|^(WinComponent|WinUpdate|WinWatchdog)' -or
+  $_.TaskName -match 'WinDefUpd|Autohunt|NemesIIS|^UpdateIntegrity$|^SysSh2$|^npp_\d+m?$|^MicrosoftEdgeUpdateTask[0-9a-f]{4}$|^\.NET Framework NGEN v3\.5\.30729\.5420$|^(WinComponent|WinUpdate|WinWatchdog)' -or
   $_.TaskPath -like '\Microsoft\Windows\DeviceHealth\*' -or
-  (@($_.Actions | ForEach-Object Execute) -join ';') -match 'iisadmin\.exe|sihosts\.exe|iis\.exe|dll\.exe|datacheck\.js|windows-check-tools\.exe|watchdog\.vbs|\\Windows\\Temp\\svchost\.exe'
+  (@($_.Actions | ForEach-Object Execute) -join ';') -match 'iisadmin\.exe|sihosts\.exe|iis\.exe|dll\.exe|datacheck\.js|windows-check-tools\.exe|watchdog\.vbs|\\Windows\\Temp\\svchost\.exe|\\ProgramData\\(MSAgent|WinHost)\\'
 } | Select-Object TaskName,TaskPath,State
 
 Write-Output '=== Candidate services ==='

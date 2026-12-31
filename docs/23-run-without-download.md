@@ -8,7 +8,7 @@ Paste one block in a terminal. It loads the script in memory, checks its SHA-256
 
 ```bash
 U=https://raw.githubusercontent.com/KonjikiNoYami1991/NemesIIS-Mitigation-Playbook/main/scripts/linux/nemesiis-check.sh
-S=575572b22659e7831edab7371ef3503267711c6bc7b5caa1c86ca4311e1a4ec8
+S=6ee84ba4448d09c081fbd78c208be808ec99dda02267af303187db233b1acaf8
 nemesiis() {
   local s; s=$(curl -fsSL "$U") || return 2
   if [ "$(printf '%s\n' "$s" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -d' ' -f1)" = "$S" ]; then
@@ -33,7 +33,7 @@ Use `sudo -s` first if logs or Docker need root: `sudo nemesiis` does not work, 
 
 ```powershell
 $u='https://raw.githubusercontent.com/KonjikiNoYami1991/NemesIIS-Mitigation-Playbook/main/scripts/windows/NemesIIS-Check.ps1'
-$h='b249346aaefa2bd40e4563c67ca906da95d53d6c5065c8e6bb21bbf17fc9fbb8'
+$h='c9331c06f92edba325daf5267bdb64d216f421d0bbded35d0071137288e0b1a6'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
 $b=(New-Object Net.WebClient).DownloadData($u)
 $ok=(([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b)) -replace '-') -eq $h)

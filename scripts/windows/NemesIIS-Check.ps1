@@ -425,8 +425,8 @@ if ($run['IIS logs']) { Guard 'IIS logs' {
     '.. before the query'   = '([/\\]|%(25)?5c)(\.|%(25)?2e){2} (?!- )'
     'WinSxS page'           = 'winsxs\S*\.aspx'
     'web~1.con'             = 'web~1\.con'
-    'published shell name'  = '/(default_jsbg\.ashx|win_upd\.aspx|sh\.aspx|w[0-9a-f]{8}\.aspx)\b'
-    'scanner user agent'    = 'nemesiis-(go|scan|cve|local-guard|audit)|\(NemesIIS\)'
+    'published shell name'  = '/(default_jsbg\.ashx|win_upd\.aspx|sh\.aspx|w[0-9a-f]{8}\.aspx|_vti_[0-9a-f]{6}\.aspx)\b'
+    'scanner user agent'    = 'nemesiis-(go|scan|cve|local-guard|audit|poc|killworld|key)|\(NemesIIS\)|iis-scan/1\.0'
   }
   $opt = [Text.RegularExpressions.RegexOptions]'IgnoreCase, CultureInvariant'
   $any = New-Object regex(('(?:' + (($patterns.Values | ForEach-Object { "(?:$_)" }) -join '|') + ')'), $opt)
@@ -487,7 +487,7 @@ if ($run['Web folders']) { Guard 'Web folders' {
     Get-ChildItem -LiteralPath $r -Recurse -Force -ErrorAction SilentlyContinue | Where-Object { -not $_.PSIsContainer } | ForEach-Object {
       $seen++
       $text = '{0:yyyy-MM-dd HH:mm}  {1}' -f $_.LastWriteTime, $_.FullName
-      if ($_.Name -match '^(default_jsbg\.ashx|win_upd\.aspx|sh\.aspx|nx\.aspx|nmx\.aspx|w[0-9a-f]{8}\.aspx|webshell\.asp|zz_probe\.txt|RECOVERY INFORMATION\.txt)$|\.(sorry|rox|tmpab|tmpac)$') { $named += $text }
+      if ($_.Name -match '^(default_jsbg\.ashx|win_upd\.aspx|sh\.aspx|nx\.aspx|nmx\.aspx|w[0-9a-f]{8}\.aspx|_vti_[0-9a-f]{6}\.aspx|webshell\.asp|zz_probe\.txt|RECOVERY INFORMATION\.txt)$|\.(sorry|rox|tmpab|tmpac)$') { $named += $text }
       elseif ($_.Extension -in '.aspx', '.ashx', '.asmx', '.asp', '.config', '.dll', '.exe', '.ps1' -and ($_.LastWriteTime -ge $Since -or $_.CreationTime -ge $Since)) { $recent += $text }
     }
   }
@@ -504,15 +504,18 @@ if ($run['Processes, tasks, services']) { Guard 'Processes, tasks, services' {
   $w3wp = @($all | Where-Object { $_.Name -eq 'w3wp.exe' } | ForEach-Object { $_.ProcessId })
   $child = @($all | Where-Object { $w3wp -contains $_.ParentProcessId -and $_.Name -notmatch '^(conhost|WerFault|csc|vbc|cvtres)\.exe$' } | ForEach-Object { "$($_.Name)  PID $($_.ProcessId)  $($_.CommandLine)" })
   if ($child.Count) { $found = $true; Result 'ALERT' "$($child.Count) process(es) started by an IIS worker process" 'Processes started by w3wp.exe: identify each one now; few applications do this legitimately.'; Detail $child }
-  $names = 'iis.exe', 'iis2.exe', 'iisadmin.exe', 'iisadmin.exe.exe', 'sihosts.exe', 'dll.exe', 'winsvc.exe', 'windows-check-tools.exe', 'jer1.exe', 's.exe', '1.exe', 'finalnimagent.exe', 'AGHelper_x64.exe', 'SweetPotato.exe', 'GodPotato.exe', 'PrintSpoofer.exe', 'xmrig.exe', 'QF1.exe', 'jvld7.exe', 'pgod4.exe', 'nk.exe'
-  $bad = @($all | Where-Object { ($names -contains $_.Name) -or ($_.Name -in 'svchost.exe', 'dllhost.exe' -and $_.ExecutablePath -and $_.ExecutablePath -notmatch '\\(System32|SysWOW64)\\[^\\]+$') } | ForEach-Object { "$($_.Name)  PID $($_.ProcessId)  $($_.ExecutablePath)" })
+  $names = 'iis.exe', 'iis2.exe', 'iisadmin.exe', 'iisadmin.exe.exe', 'sihosts.exe', 'dll.exe', 'winsvc.exe', 'windows-check-tools.exe', 'jer1.exe', 's.exe', '1.exe', 'finalnimagent.exe', 'AGHelper_x64.exe', 'SweetPotato.exe', 'GodPotato.exe', 'PrintSpoofer.exe', 'xmrig.exe', 'QF1.exe', 'jvld7.exe', 'pgod4.exe', 'nk.exe', 'gp.exe', 'nm-helper.exe'
+  $bad = @($all | Where-Object { ($names -contains $_.Name) -or $_.ExecutablePath -match '\\ProgramData\\(MSAgent|WinHost)\\' -or ($_.Name -in 'svchost.exe', 'dllhost.exe' -and $_.ExecutablePath -and $_.ExecutablePath -notmatch '\\(System32|SysWOW64)\\[^\\]+$') } | ForEach-Object { "$($_.Name)  PID $($_.ProcessId)  $($_.ExecutablePath)" })
   if ($bad.Count) { $found = $true; Result 'ALERT' "$($bad.Count) running process(es) with a published name or an unusual path" $preserve; Detail $bad }
 
   $net = Join-Path $env:windir 'ServiceProfiles/NetworkService/AppData/Local/Temp'; $tmp = Join-Path $env:windir 'Temp'
   $look = @(
-    @($tmp, '^(svchost\.exe|svc\.exe|QF1\.exe|jvld7\.exe|pgod4\.exe|p\.ps1|WinRing0x64\.sys|watchdog\.vbs|zcj_(sam|sys)\.hiv|kh_(of|ef).*|H_[0-9a-f]+|hdbnljaf.*|svchost\.exe_\d+\.b64|o_[A-Za-z0-9]{6}\.txt)$'),
+    @($tmp, '^(svchost\.exe|svc\.exe|QF1\.exe|jvld7\.exe|pgod4\.exe|p\.ps1|k\.ps1|gp\.exe|npp\.log|WinRing0x64\.sys|watchdog\.vbs|zcj_(sam|sys)\.hiv|kh_(of|ef).*|H_[0-9a-f]+|hdbnljaf.*|svchost\.exe_\d+\.b64|o_[A-Za-z0-9]{6}\.txt)$'),
     @($net, '^(kh_(of|ef).*|o_[A-Za-z0-9]{6}\.txt|s\.b64|svchost\.exe.*)$'),
     @($env:ProgramData, '^(windows-check-tools\.exe|watchdog\.vbs|pwsh\.exe|DeviceHealth_.*|\.k-.*|zcj_(sam|sys)\.hiv)$'),
+    @($(if ($env:ProgramData) { Join-Path $env:ProgramData 'MSAgent' }), '^(npp\.nzp|pl)$'),
+    @($(if ($env:ProgramData) { Join-Path $env:ProgramData 'WinHost' }), '^winhost\.exe'),
+    @($(if ($env:SystemDrive) { Join-Path $env:SystemDrive 'inetpub/temp' }), '^lsass\.dmp$'),
     @((Join-Path $env:windir 'SystemTemp'), '^nemesis_url$'),
     @((Join-Path $env:windir 'System32/drivers'), '^WinRing0x64\.sys$'),
     @($env:PUBLIC, '^(AGHelper_x64\.exe|nk\.exe)$'),
@@ -521,10 +524,10 @@ if ($run['Processes, tasks, services']) { Guard 'Processes, tasks, services' {
   foreach ($l in $look) { if ($l[0]) { $files += @(Get-ChildItem -LiteralPath $l[0] -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -match $l[1] } | ForEach-Object { '{0:yyyy-MM-dd HH:mm}  {1}' -f $_.LastWriteTime, $_.FullName }) } }
   if ($files.Count) { $found = $true; Result 'ALERT' "$($files.Count) file(s) at published locations" $preserve; Detail $files }
 
-  $badPath = 'sihosts\.exe|iisadmin\.exe|\\iis2?\.exe|\\dll\.exe|windows-check-tools|watchdog\.vbs|\\Windows\\Temp\\|\\Users\\Public\\|\\ProgramData\\(DeviceHealth_|\.k-|pwsh\.exe)|jer1\.exe|xmrig|datacheck\.js|Autohunt|NemesIIS'
+  $badPath = 'sihosts\.exe|iisadmin\.exe|\\iis2?\.exe|\\dll\.exe|windows-check-tools|watchdog\.vbs|\\Windows\\Temp\\|\\Users\\Public\\|\\ProgramData\\(MSAgent\\|WinHost\\|DeviceHealth_|\.k-|pwsh\.exe)|jer1\.exe|xmrig|datacheck\.js|Autohunt|NemesIIS'
   if (Get-Command Get-ScheduledTask -ErrorAction SilentlyContinue) {
     $tasks = @(Get-ScheduledTask | Where-Object {
-      $_.TaskName -match '^(WinDefUpd|WinDefUpdBoot|UpdateIntegrity|SysSh2|npp_\d+|\.NET Framework NGEN v3\.5\.30729\.5420)$|^(WinComponent|WinUpdate|WinWatchdog)|Autohunt|NemesIIS' -or $_.TaskPath -like '\Microsoft\Windows\DeviceHealth\*' -or
+      $_.TaskName -match '^(WinDefUpd|WinDefUpdBoot|UpdateIntegrity|SysSh2|npp_\d+m?|MicrosoftEdgeUpdateTask[0-9a-f]{4}|\.NET Framework NGEN v3\.5\.30729\.5420)$|^(WinComponent|WinUpdate|WinWatchdog)|Autohunt|NemesIIS' -or $_.TaskPath -like '\Microsoft\Windows\DeviceHealth\*' -or
       (@($_.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments)" }) -join ';') -match $badPath } | ForEach-Object { "$($_.TaskPath)$($_.TaskName)  ->  $(@($_.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments)" }) -join '; ')" })
     if ($tasks.Count) { $found = $true; Result 'ALERT' "$($tasks.Count) scheduled task(s) to review" $preserve; Detail $tasks }
   } else { Result 'SKIP' 'scheduled tasks: Get-ScheduledTask is not available here' }

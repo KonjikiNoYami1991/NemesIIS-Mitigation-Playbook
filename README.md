@@ -58,7 +58,7 @@ flowchart LR
 The filter looks at the raw request line and blocks the Unicode tricks and encodings the attack depends on: single, double and mixed percent-encoding, `%u` forms, raw UTF-8 bytes, NUL and CR/LF.
 
 > [!NOTE]
-> **Last review of the sources: December 27, 2026.** Nothing found changes the filter: **V4.3.1 is current**. New: worm indicators in the scripts, and a reminder for Hyper-V systems, which must check for the December updates again. Details in [docs/17](docs/17-public-guidance-update.md), section 11. If you installed V4.3, replace it: it denied some legitimate file names.
+> **Last review of the sources: December 31, 2026.** Nothing found changes the filter: **V4.3.1 is current**. New: more published traces in the scripts, including a backdoor hidden in a genuine Notepad++. Hyper-V systems must check for the December updates again. Details in [docs/17](docs/17-public-guidance-update.md), sections 11 and 12. If you installed V4.3, replace it: it denied some legitimate file names.
 
 ## 🚀 Run every check, save nothing
 
@@ -68,7 +68,7 @@ Each block loads one script in memory, checks its SHA-256 and defines a command.
 
 ```bash
 U=https://raw.githubusercontent.com/KonjikiNoYami1991/NemesIIS-Mitigation-Playbook/main/scripts/linux/nemesiis-check.sh
-S=575572b22659e7831edab7371ef3503267711c6bc7b5caa1c86ca4311e1a4ec8
+S=6ee84ba4448d09c081fbd78c208be808ec99dda02267af303187db233b1acaf8
 nemesiis() {
   local s; s=$(curl -fsSL "$U") || return 2
   if [ "$(printf '%s\n' "$s" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -d' ' -f1)" = "$S" ]; then
@@ -87,7 +87,7 @@ nemesiis external --authorized --profile proxy.json       # from outside: every 
 
 ```powershell
 $u='https://raw.githubusercontent.com/KonjikiNoYami1991/NemesIIS-Mitigation-Playbook/main/scripts/windows/NemesIIS-Check.ps1'
-$h='b249346aaefa2bd40e4563c67ca906da95d53d6c5065c8e6bb21bbf17fc9fbb8'
+$h='c9331c06f92edba325daf5267bdb64d216f421d0bbded35d0071137288e0b1a6'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
 $b=(New-Object Net.WebClient).DownloadData($u)
 $ok=(([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b)) -replace '-') -eq $h)

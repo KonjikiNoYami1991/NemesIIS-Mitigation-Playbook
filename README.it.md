@@ -58,7 +58,7 @@ flowchart LR
 Il filtro guarda la riga di richiesta grezza e blocca i trucchi Unicode e le codifiche su cui si basa l'attacco: percent-encoding singolo, doppio e misto, forme `%u`, byte UTF-8 grezzi, NUL e CR/LF.
 
 > [!NOTE]
-> **Ultimo controllo delle fonti: 27 dicembre 2026.** Non è emerso nulla che cambi il filtro: **la V4.3.1 è quella attuale**. Novità: gli indizi lasciati dal worm negli script, e un promemoria per i sistemi Hyper-V, che devono cercare di nuovo gli aggiornamenti di dicembre. Dettagli in [docs/17](docs/17-public-guidance-update.md), sezione 11. Se hai installato la V4.3, sostituiscila: negava alcuni nomi di file legittimi.
+> **Ultimo controllo delle fonti: 31 dicembre 2026.** Non è emerso nulla che cambi il filtro: **la V4.3.1 è quella attuale**. Novità: altre tracce pubblicate negli script, compresa una backdoor nascosta in un Notepad++ autentico. I sistemi Hyper-V devono cercare di nuovo gli aggiornamenti di dicembre. Dettagli in [docs/17](docs/17-public-guidance-update.md), sezioni 11 e 12. Se hai installato la V4.3, sostituiscila: negava alcuni nomi di file legittimi.
 
 ## 🚀 Tutte le verifiche, senza salvare nulla
 
@@ -68,7 +68,7 @@ Ogni blocco carica uno script in memoria, ne controlla lo SHA-256 e definisce un
 
 ```bash
 U=https://raw.githubusercontent.com/KonjikiNoYami1991/NemesIIS-Mitigation-Playbook/main/scripts/linux/nemesiis-check.sh
-S=575572b22659e7831edab7371ef3503267711c6bc7b5caa1c86ca4311e1a4ec8
+S=6ee84ba4448d09c081fbd78c208be808ec99dda02267af303187db233b1acaf8
 nemesiis() {
   local s; s=$(curl -fsSL "$U") || return 2
   if [ "$(printf '%s\n' "$s" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -d' ' -f1)" = "$S" ]; then
@@ -87,7 +87,7 @@ nemesiis external --authorized --profile proxy.json       # dall'esterno: tutti 
 
 ```powershell
 $u='https://raw.githubusercontent.com/KonjikiNoYami1991/NemesIIS-Mitigation-Playbook/main/scripts/windows/NemesIIS-Check.ps1'
-$h='b249346aaefa2bd40e4563c67ca906da95d53d6c5065c8e6bb21bbf17fc9fbb8'
+$h='c9331c06f92edba325daf5267bdb64d216f421d0bbded35d0071137288e0b1a6'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
 $b=(New-Object Net.WebClient).DownloadData($u)
 $ok=(([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b)) -replace '-') -eq $h)

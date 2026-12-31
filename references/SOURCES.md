@@ -48,4 +48,12 @@ These are background sources, not proof that any sample in this repository is a 
 - [Forescout: attacker arsenal targeting IIS](https://www.forescout.com/blog/behind-nemesiis-analysis-of-attacker-arsenal-targeting-iis-and-portainer/)
 - [SecurityScorecard: what attackers did after the exploit](https://securityscorecard.com/resources/research/nemesiis-cve-2026-142748-what-attackers-did-after-the-exploit-worked/)
 
+## Added 2026-12-31 (see docs/17-public-guidance-update.md, section 12)
+
+- [Lupovis: an operator's open server and a Notepad++ backdoor](https://www.lupovis.io/blog/nemesiis-operator-open-server-notepad-backdoor)
+- [Huntress: exploitation of NemesIIS](https://www.huntress.com/blog/nemesiis-exploitation-iis-aspnet)
+- [Folio Defence: exposed attacker workspace](https://www.foliodefence.com/blog/exposed-nemesiis-workspace-lists-shells-on-44-government-hostnames/)
+- [Latin Times: overview of December 28](https://www.latintimes.com/nemesiis-attacks-hit-thousands-iis-servers-603280)
+- [Strobes: top CVEs of December 2026](https://strobes.co/blog/top-cves-december-2026/)
+
 Check current availability, accuracy, and vendor updates before relying on these references.

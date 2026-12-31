@@ -1,6 +1,6 @@
 # Public guidance update (December 2026) and impact on this playbook
 
-> **EXPERIMENTAL COMPENSATING MITIGATION, NOT A FIX.** This page summarises public sources read on 2026-12-17 (re-checked on 2026-12-18, section 9, on 2026-12-24, section 10, and on 2026-12-27, section 11) and maps them to gaps that a proxy-only mitigation typically leaves. Re-read the sources before acting: advisories are still being revised.
+> **EXPERIMENTAL COMPENSATING MITIGATION, NOT A FIX.** This page summarises public sources read on 2026-12-17 (re-checked on 2026-12-18, section 9, on 2026-12-24, section 10, on 2026-12-27, section 11, and on 2026-12-31, section 12) and maps them to gaps that a proxy-only mitigation typically leaves. Re-read the sources before acting: advisories are still being revised.
 
 ## 1. Patch status for legacy Windows Server
 
@@ -176,6 +176,38 @@ Sources re-read on 2026-12-27. **Nothing found changes the filter: V4.3.1 stays 
 
 The pages were read through an automated reader that summarises them. The CVERC notice was read only through the two news articles, and the tasks it names were not seen on a real sample.
 
+## 12. Update 2026-12-31
+
+Sources re-read on 2026-12-31. **Nothing found changes the filter: V4.3.1 stays the current version**, and Apache 2.4.72 stays the latest release. No vendor page read shows a technical update after December 27. This review instead looked at pages not read before: they add indicators that the scripts did not have.
+
+| Topic | Fact | Source |
+|---|---|---|
+| Microsoft advisory | CVE-2026-142748: the latest revision is still 2.2 (December 23). Server 2012 / 2012 R2 are still not mentioned. The data page of CVE-2026-105519 could not be read. | MSRC |
+| WAF rules | The Azure posts are still those of December 17 and December 22. The expression for CVE-2026-105519 has the shape that blocks 2 and 2b already cover. | Microsoft TechCommunity |
+| Vendor pages | Latest dates: Field Effect December 22, Unit 42 December 17, Sophos December 16, Tenable and Huntress December 15, 0patch December 10. | each page |
+| Press, December 28 to 30 | Overviews that repeat earlier figures, for example Huntress's 3,722 affected servers as of December 15. No new figure. | Latin Times, Strobes |
+| Backdoor hidden in Notepad++ | One operator installs a genuine portable Notepad++ with a malicious plugin and starts it from `C:\ProgramData\MSAgent` through SYSTEM tasks. A second operator uses `C:\ProgramData\WinHost` for a miner. | Lupovis (December 11) |
+
+### Indicators added to the scripts
+
+- user agents `iis-scan/1.0` (Lupovis), `NemesIIS-PoC`, `NemesIIS-Killworld-Go/1.0` and `NemesIIS-Key-Go/1.0` (Folio Defence);
+- web shell name `_vti_` + 6 hexadecimal characters + `.aspx` (Huntress, Folio Defence). The genuine FrontPage and SharePoint **folders**, such as `_vti_bin`, do not match;
+- scheduled tasks `npp_<number>m`, next to `npp_<number>` (Lupovis), and `MicrosoftEdgeUpdateTask` + 4 hexadecimal characters (Huntress). The genuine Edge tasks have longer names and do not match;
+- files `gp.exe` (Huntress), `k.ps1` and `npp.log` (Lupovis) in `C:\Windows\Temp`; `C:\inetpub\temp\lsass.dmp`; `npp.nzp` and `pl` in `C:\ProgramData\MSAgent`; `winhost.exe` in `C:\ProgramData\WinHost` (Lupovis);
+- processes `gp.exe` and `nm-helper.exe` (Huntress), and any program that runs from the two `ProgramData` folders above.
+
+`lsass.dmp` means that passwords and other credentials in memory were probably copied: treat the accounts used on that server as exposed.
+
+### To check by hand, not in the scripts
+
+- `notepad++.exe` that runs from `ProgramData` or `Windows\Temp`, or whose parent process is `WmiPrvSE.exe` (Lupovis). The program is genuine: the plugin is not.
+- `C:\Windows\Temp\KB<digits>.tmp` (Huntress): the name looks like that of a Windows update.
+- Outbound requests whose user agent begins with `Chrome-` (Huntress), in the **outbound** proxy or firewall logs.
+
+### Not verified
+
+The pages were read through an automated reader that summarises them, and some were cut near the end. Names come from those summaries: check the original page before acting on a single match. The new checks were tested with simulated data on PowerShell 7, **not on a real Windows server**.
+
 ## Sources
 
 - [Microsoft TechCommunity: NemesIIS upgrade guidance and Azure WAF mitigations](https://techcommunity.microsoft.com/blog/azurenetworksecurityblog/addressing-nemesiis-cve-2026-142748-upgrade-guidance-and-azure-waf-mitigations/4580359)
@@ -203,3 +235,8 @@ The pages were read through an automated reader that summarises them. The CVERC 
 - [Cyber Security News: Shadowserver figures](https://cybersecuritynews.com/microsoft-iis-exploit-attempts/)
 - [Forescout: attacker arsenal targeting IIS](https://www.forescout.com/blog/behind-nemesiis-analysis-of-attacker-arsenal-targeting-iis-and-portainer/)
 - [SecurityScorecard: what attackers did after the exploit](https://securityscorecard.com/resources/research/nemesiis-cve-2026-142748-what-attackers-did-after-the-exploit-worked/)
+- [Lupovis: an operator's open server and a Notepad++ backdoor](https://www.lupovis.io/blog/nemesiis-operator-open-server-notepad-backdoor)
+- [Huntress: exploitation of NemesIIS](https://www.huntress.com/blog/nemesiis-exploitation-iis-aspnet)
+- [Folio Defence: exposed attacker workspace](https://www.foliodefence.com/blog/exposed-nemesiis-workspace-lists-shells-on-44-government-hostnames/)
+- [Latin Times: overview of December 28](https://www.latintimes.com/nemesiis-attacks-hit-thousands-iis-servers-603280)
+- [Strobes: top CVEs of December 2026](https://strobes.co/blog/top-cves-december-2026/)

@@ -21,10 +21,10 @@ $patterns = [ordered]@{
   dotdot_query      = '(/|\\|%(25)?5c)(\.|%(25)?2e){2}\s(?!-\s)'
   winsxs_aspx       = 'winsxs\S*\.aspx'
   short_name_config = 'web~1\.con'
-  webshell_name     = '/(default_jsbg\.ashx|win_upd\.aspx|sh\.aspx|w[0-9a-f]{8}\.aspx)\b'
+  webshell_name     = '/(default_jsbg\.ashx|win_upd\.aspx|sh\.aspx|w[0-9a-f]{8}\.aspx|_vti_[0-9a-f]{6}\.aspx)\b'
   dot_only_segment  = '/(\.|%(25)?2e|%(25)?20){3,}(/|\s|\?)'
   substatus_404_11  = '\s404\s11\s'
-  scanner_agent     = 'nemesiis-(go|scan|cve|local-guard|audit)|\(NemesIIS\)'   # needs the cs(User-Agent) field enabled
+  scanner_agent     = 'nemesiis-(go|scan|cve|local-guard|audit|poc|killworld|key)|\(NemesIIS\)|iis-scan/1\.0'   # needs the cs(User-Agent) field enabled
 }
 $files = Get-ChildItem -LiteralPath $LogRoot -Filter '*.log' -File -ErrorAction Continue | Where-Object { $_.LastWriteTime -ge $Since }
 Write-Output "Log files in scope: $($files.Count)"
