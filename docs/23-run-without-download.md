@@ -95,7 +95,7 @@ The analysis scripts write a small JSON file, and **every** test script accepts 
 
 | Part | Tested | Not tested |
 |---|---|---|
-| Linux scripts | Apache 2.4.58 and 2.4.72 on loopback, HTTP and TLS; Docker through a simulated `docker` command | a real Docker host, macOS |
+| Linux scripts | Apache 2.4.58 and 2.4.72 on loopback, HTTP and TLS (filter tests repeated on both on 2026-12-31, with HTTP/2); Docker through a simulated `docker` command | a real Docker host, macOS |
 | Windows external test | PowerShell 7.4 on Linux, HTTP and TLS, against the same lab | Windows PowerShell 3.0 to 5.1 |
 | Windows analysis | PowerShell 7.4 on Linux with a simulated IIS server; static compatibility analysis for Windows Server 2012 (PowerShell 3.0), 2012 R2 (4.0) and 2019 (5.1) | **a real Windows or IIS host**, real remoting |
 | Names, log patterns and tasks searched on Windows | `scripts/dev/run-tests.sh` with simulated data (2026-12-31), genuine lookalikes included | a real infected server |

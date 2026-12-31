@@ -94,7 +94,7 @@ The analysis writes a profile that every test accepts: `nemesiis analyze --profi
 - Everything is public. No real names, hosts, addresses, paths or logs in files, commits or metadata: `docs/14-privacy-review.md`. Use `example.com` and documentation addresses.
 - Keep the two rule files in `apache/` equivalent, and add lab cases to `scripts/linux/lab-test-nemesiis-rule.py` for every rule change. Test on a disposable Apache.
 - After any change to a script or a rule file: `scripts/dev/update-hashes.sh`, then `scripts/dev/update-hashes.sh --check`. A stale hash breaks the published commands.
-- Before every commit: `scripts/dev/run-tests.sh` (local Apache, log hunt, simulated Windows checks). `SKIP` means not tested. A new name or pattern to search for needs a sample that must match and a genuine lookalike that must not, there or in `scripts/dev/test-windows-checks.ps1`.
+- Before every commit: `scripts/dev/run-tests.sh` (local Apache with TLS and HTTP/2, log hunt, simulated Windows checks). `APACHE` and `MODULES` choose another Apache build. `SKIP` means not tested. A new name or pattern to search for needs a sample that must match and a genuine lookalike that must not, there or in `scripts/dev/test-windows-checks.ps1`.
 - Windows scripts: ASCII, LF line endings, PowerShell 3.0 syntax, read-only. Bash: `shellcheck` clean.
 - Documents in plain English; `README.md` and `README.it.md` stay aligned, section by section. The banner is `assets/banner.svg`. Write what was tested and what was not.
 - Show the changes to the maintainer before committing.
