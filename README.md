@@ -16,7 +16,7 @@
 
 🇬🇧 **English** · [🇮🇹 Italiano](README.it.md)
 
-[Start here](#-start-here) · [Quick start](#-quick-start) · [The filter](#-the-filter) · [Lab results](#-lab-results) · [Docs](#-documentation) · [Scripts](#-scripts)
+[Start here](#-start-here) · [Quick start](#-quick-start) · [The filter](#-the-filter) · [Lab results](#-lab-results) · [In production](#-tested-in-production) · [Docs](#-documentation) · [Scripts](#-scripts)
 
 </div>
 
@@ -26,6 +26,7 @@ If one of those servers still works behind your Apache reverse proxy, this repos
 
 - 🧱 **one filter file, one `Include`**, which covers every VirtualHost;
 - 🔬 **120 lab cases** you can repeat on your own test Apache;
+- 🌍 **a first test on a real production proxy**, [limits included](#-tested-in-production);
 - 🕵️ **read-only checks** for the proxy, for IIS and for the logs, that run without saving a script;
 - 🤖 **instructions for AI assistants**, so that yours can guide you one step at a time.
 
@@ -166,6 +167,27 @@ The harness sends 120 cases: attack shapes that must get `403`, in every encodin
 | V4 global `<If>` + per-VirtualHost include together | 🟢 **0 / 51** |
 
 To repeat them with one command, on a PC with Apache 2.4: `scripts/dev/run-tests.sh`. Details: [docs/18](docs/18-v4-candidate-lab-tests.md), [docs/20](docs/20-global-coverage-if.md).
+
+## 🌍 Tested in production
+
+Out of the lab, into the wild: in January 2027, V4.3.1 was tested on a **real Apache 2.4 reverse proxy** with several sites behind it, from an external network, over HTTP and HTTPS.
+
+| Request | Expected | Result |
+|---|---|---|
+| Control character in the path (block 1c) | `403` | 🟢 `403` |
+| `..` right before `?` (block 2b) | `403` | 🟢 `403` |
+| Command header `X-Op` (block 5) | `403` | 🟢 `403` |
+| Normal page | the site's usual answer | 🟢 usual answer |
+| Nonexistent file, with a wrongly converted dash in its name | `404`, not `403` | 🟢 `404` |
+
+The results are for the sites where the filter could be checked from outside. **No site was found uncovered**, but a few refuse every external request with `403`: there, this test cannot tell whether the filter works.
+
+> [!TIP]
+> **Does the home page already answer `403`?** Compare two requests on the same site: `403` to the block 1c probe and `404` to a nonexistent file point to the filter. If everything answers `403`, test from an authorized network. Redirects answer **before** the filter: test the final address too.
+
+**What this does not prove:** only these three attack shapes were sent, not every block. The test says nothing about whether the IIS servers behind a proxy are patched or already compromised. The PowerShell scripts have still never run on a real Windows or IIS host.
+
+To test your own proxy: [docs/22](docs/22-production-verification.md). Site names and raw output are deliberately not published.
 
 ## 🧬 What V4 matches
 

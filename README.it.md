@@ -16,7 +16,7 @@
 
 [🇬🇧 English](README.md) · 🇮🇹 **Italiano**
 
-[Da dove iniziare](#-da-dove-iniziare) · [Avvio rapido](#-avvio-rapido) · [Il filtro](#-il-filtro) · [Test](#-risultati-in-laboratorio) · [Documentazione](#-documentazione) · [Script](#-script)
+[Da dove iniziare](#-da-dove-iniziare) · [Avvio rapido](#-avvio-rapido) · [Il filtro](#-il-filtro) · [Test](#-risultati-in-laboratorio) · [In produzione](#-provato-in-produzione) · [Documentazione](#-documentazione) · [Script](#-script)
 
 </div>
 
@@ -26,6 +26,7 @@ Se uno di quei server lavora ancora dietro il tuo reverse proxy Apache, qui trov
 
 - 🧱 **un solo file di filtro, un solo `Include`**, che copre tutti i VirtualHost;
 - 🔬 **120 casi di laboratorio** che puoi ripetere sul tuo Apache di prova;
+- 🌍 **una prima prova su un vero proxy in produzione**, [limiti compresi](#-provato-in-produzione);
 - 🕵️ **controlli in sola lettura** per il proxy, per IIS e per i log, che girano senza salvare script;
 - 🤖 **istruzioni per gli assistenti AI**, così il tuo può guidarti un passo alla volta.
 
@@ -166,6 +167,27 @@ Il banco di prova invia 120 casi: forme d'attacco che devono ricevere `403`, in 
 | V4 `<If>` globale + include nel VirtualHost insieme | 🟢 **0 / 51** |
 
 Per ripeterli con un solo comando, su un PC con Apache 2.4: `scripts/dev/run-tests.sh`. Dettagli: [docs/18](docs/18-v4-candidate-lab-tests.md), [docs/20](docs/20-global-coverage-if.md).
+
+## 🌍 Provato in produzione
+
+Fuori dal laboratorio, nel mondo vero: a gennaio 2027 la V4.3.1 è stata provata su un **vero reverse proxy Apache 2.4** con più siti dietro, da una rete esterna, in HTTP e HTTPS.
+
+| Richiesta | Atteso | Risultato |
+|---|---|---|
+| Carattere di controllo nel percorso (blocco 1c) | `403` | 🟢 `403` |
+| `..` subito prima di `?` (blocco 2b) | `403` | 🟢 `403` |
+| Header di comando `X-Op` (blocco 5) | `403` | 🟢 `403` |
+| Pagina normale | la solita risposta del sito | 🟢 la solita risposta |
+| File inesistente, con un trattino convertito male nel nome | `404`, non `403` | 🟢 `404` |
+
+I risultati valgono per i siti in cui il filtro si poteva verificare da fuori. **Nessun sito è risultato scoperto**, ma alcuni rispondono `403` a qualunque richiesta esterna: lì questa prova non può dire se il filtro funziona.
+
+> [!TIP]
+> **La pagina iniziale risponde già `403`?** Confronta due richieste sullo stesso sito: `403` alla sonda del blocco 1c e `404` a un file inesistente indicano il filtro. Se tutto risponde `403`, prova da una rete autorizzata. I redirect rispondono **prima** del filtro: prova anche l'indirizzo finale.
+
+**Cosa non dimostra:** sono state inviate solo queste tre forme d'attacco, non tutti i blocchi. La prova non dice se i server IIS dietro un proxy sono aggiornati o già compromessi. Gli script PowerShell non sono ancora mai stati eseguiti su un vero Windows o IIS.
+
+Per provare il tuo proxy: [docs/22](docs/22-production-verification.md). I nomi dei siti e gli output grezzi non sono pubblicati, di proposito.
 
 ## 🧬 Cosa intercetta la V4
 
